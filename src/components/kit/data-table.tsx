@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Download, S
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { toCsvText } from "@/lib/csv";
 
 export interface Column<T> {
   key: string;
@@ -18,13 +19,11 @@ export interface Column<T> {
 }
 
 function toCsv<T>(rows: T[], cols: Column<T>[]) {
-  const esc = (v: unknown) => {
-    const s = v === null || v === undefined ? "" : String(v);
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
   const exportable = cols.filter((c) => c.value);
-  const head = exportable.map((c) => esc(typeof c.header === "string" ? c.header : c.key)).join(",");
-  return [head, ...rows.map((r) => exportable.map((c) => esc(c.value!(r))).join(","))].join("\n");
+  return toCsvText(
+    exportable.map((c) => (typeof c.header === "string" ? c.header : c.key)),
+    rows.map((r) => exportable.map((c) => c.value!(r))),
+  );
 }
 
 export function downloadText(filename: string, text: string, type = "text/plain") {

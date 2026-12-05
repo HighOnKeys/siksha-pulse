@@ -91,8 +91,11 @@ export interface ProgramMetrics {
   attendance: RateMetric;
   /** Attendance rate among schools that conducted PBL (secondary diagnostic). */
   attendanceAmongConducting: RateMetric;
-  /** Distribution of the supplied school-level risk status. */
-  schoolRiskDistribution: Record<RiskStatus, number>;
+  /**
+   * School-level status on the attendance band, computed for the active grade/subject scope.
+   * Unfiltered this equals the supplied school risk status. "No Data" = no enrollment in scope.
+   */
+  schoolRiskDistribution: Record<RiskStatusOrNoData, number>;
   scope: { grades: Grade[]; subjects: Subject[] };
 }
 

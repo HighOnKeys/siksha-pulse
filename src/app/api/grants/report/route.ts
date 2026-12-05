@@ -1,3 +1,6 @@
+/** Upper bound for the LLM path; the narrative service falls back well before this (AI_TIMEOUT_MS budget). */
+export const maxDuration = 60;
+
 import { getDataset } from "@/lib/data/store";
 import { getGrantBundle } from "@/lib/grants/compute";
 import { buildGrantSpec } from "@/lib/ai/facts";

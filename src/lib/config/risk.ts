@@ -13,6 +13,13 @@ export const RISK_THRESHOLDS = {
 
 export const TARGET = RISK_THRESHOLDS.onTrack;
 
+/**
+ * A class enrollment above this multiple of the program-wide median for that class
+ * is flagged as an enrollment outlier (data-quality warning; values are kept as reported).
+ * Supplied data: medians ≈ 44–49 per class; four schools report 4,100–4,600.
+ */
+export const ENROLLMENT_OUTLIER_FACTOR = 20;
+
 /** Geographies with fewer schools than this are flagged as small samples. */
 export const SMALL_SAMPLE_SCHOOLS = 10;
 

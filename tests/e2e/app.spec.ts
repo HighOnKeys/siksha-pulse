@@ -62,3 +62,50 @@ test("AI status endpoint never exposes keys", async ({ request }) => {
   const body = JSON.stringify(await res.json());
   expect(body).not.toMatch(/sk-ant|AIza/);
 });
+
+// ---- Audit regressions (expected values from an independent Python recomputation of the raw CSVs) ----
+
+test("combined district + grade + subject filters rescope KPIs and school rows", async ({ page }) => {
+  await page.goto("/program?district=District+AA");
+  await expect(page.getByTestId("kpi-attendance-value")).toHaveText("30.1%");
+  await expect(page.getByTestId("outlier-notice")).toContainText("SYN-302-AALP");
+  await page.getByTestId("filter-grade").selectOption("7");
+  await page.getByTestId("filter-subject").selectOption("math");
+  await expect(page).toHaveURL(/(?=.*district=District\+AA)(?=.*grade=7)(?=.*subject=math)/);
+  await expect(page.getByTestId("kpi-enrollment-value")).toHaveText("1,266");
+  await expect(page.getByTestId("kpi-attendance-total-value")).toHaveText("764");
+  await expect(page.getByTestId("kpi-attendance-value")).toHaveText("60.3%");
+  await expect(page.getByTestId("kpi-participation-value")).toHaveText("95.0%"); // school-level, unchanged by grade/subject
+  await expect(page.getByTestId("outlier-notice")).toHaveCount(0); // the outlier is in Class 6
+  await page.getByRole("tab", { name: /Schools/ }).click();
+  await expect(page.getByRole("row", { name: /SYN-290-AALD/ })).toContainText("72.2%");
+});
+
+test("a shared link with only ?block= shows and can clear its district", async ({ page }) => {
+  await page.goto("/program?block=District+AA+-+Block+001");
+  await expect(page.getByTestId("filter-district")).toHaveValue("District AA");
+  await expect(page.getByTestId("filter-block")).toHaveValue("District AA - Block 001");
+  await expect(page.getByTestId("filter-block")).toBeEnabled();
+  await page.getByTestId("filter-reset").click();
+  await expect(page.getByTestId("kpi-total-schools-value")).toHaveText("2,300");
+});
+
+test("a failed refetch shows an error instead of the previous scope's data", async ({ page }) => {
+  await page.goto("/review?month=2025-09");
+  await expect(page.getByTestId("review-overview")).toContainText("September 2025");
+  await page.route("**/api/review?*", (route) => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "Simulated failure" }) }));
+  await page.getByTestId("filter-month").selectOption("2025-08");
+  await expect(page.getByRole("alert").filter({ hasText: "Simulated failure" })).toBeVisible();
+  await expect(page.getByTestId("review-overview")).toHaveCount(0);
+  await expect(page).toHaveURL(/month=2025-08/);
+  await page.unroute("**/api/review?*");
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByTestId("review-overview")).toContainText("August 2025");
+});
+
+test("upload validator rejects oversized and non-multipart requests", async ({ request }) => {
+  const big = await request.post("/api/ingest/validate", { multipart: { file: { name: "big.csv", mimeType: "text/csv", buffer: Buffer.alloc(6 * 1024 * 1024, 97) } } });
+  expect(big.status()).toBe(413);
+  const json = await request.post("/api/ingest/validate", { data: { a: 1 } });
+  expect(json.status()).toBe(415);
+});

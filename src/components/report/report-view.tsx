@@ -10,6 +10,11 @@ import type { GeneratedReport } from "@/lib/types";
 
 export const SYNTHETIC_MEDIA_LABEL = "Synthetic assessment asset — not a real field photograph or media publication.";
 
+/** Escape Markdown/HTML control characters so exported text can never become live links or markup. */
+export function mdEscape(s: string): string {
+  return s.replace(/[\\`*_[\]<>#|]/g, (c) => `\\${c}`);
+}
+
 export function reportToMarkdown(r: GeneratedReport): string {
   const lines: string[] = [`# ${r.title}`, "", `_${r.subtitle}_`, ""];
   lines.push(
@@ -18,7 +23,7 @@ export function reportToMarkdown(r: GeneratedReport): string {
   );
   for (const s of r.sections) {
     lines.push(`## ${s.heading}`, "");
-    for (const p of s.paragraphs) lines.push(`${p.text}${p.factIds.length ? ` [${p.factIds.join(", ")}]` : ""}`, "");
+    for (const p of s.paragraphs) lines.push(`${mdEscape(p.text)}${p.factIds.length ? ` (facts: ${p.factIds.join(", ")})` : ""}`, "");
   }
   if (r.evidence.length) {
     lines.push("## Supporting evidence", "");
@@ -26,7 +31,7 @@ export function reportToMarkdown(r: GeneratedReport): string {
     lines.push("");
   }
   lines.push("## Verified computed facts", "", "| ID | Fact | Value | Source | Calculation |", "|---|---|---|---|---|");
-  for (const f of r.facts) lines.push(`| ${f.id} | ${f.label} | ${f.display.replace(/\|/g, "/")} | ${f.source.replace(/\|/g, "/")} | ${f.calculation.replace(/\|/g, "/")} |`);
+  for (const f of r.facts) lines.push(`| ${f.id} | ${mdEscape(f.label)} | ${mdEscape(f.display)} | ${mdEscape(f.source)} | ${mdEscape(f.calculation)} |`);
   return lines.join("\n");
 }
 

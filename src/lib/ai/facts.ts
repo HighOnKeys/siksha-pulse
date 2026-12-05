@@ -83,6 +83,18 @@ export function buildGrantSpec(bundle: GrantBundle, records: SchoolRecord[], mon
   const R6 = b.add({ id: "R6", category: "performance", label: "Total enrollment (Classes 6–8)", value: m.totalEnrollment, display: fmtInt(m.totalEnrollment), source: PBL_SRC, calculation: "Σ class 6–8 enrollment" });
   const R7 = b.add({ id: "R7", category: "performance", label: "Total PBL session attendance", value: m.totalAttendance, display: fmtInt(m.totalAttendance), source: PBL_SRC, calculation: "Σ six Science/Math session attendance columns" });
   const R8 = b.add({ id: "R8", category: "performance", label: "Attendance rate", value: m.attendance.value, display: fmtPct(m.attendance.value), source: "Computed", calculation: `${fmtInt(m.totalAttendance)} ÷ (2 × ${fmtInt(m.totalEnrollment)})` });
+  const rq = bundle.recomputed;
+  const Q1 = rq.outliers.length
+    ? b.add({
+        id: "Q1",
+        category: "performance",
+        label: "Attendance rate excluding enrollment-outlier school(s)",
+        value: rq.attendanceExcludingOutliers?.value ?? null,
+        display: `${fmtPct(rq.attendanceExcludingOutliers?.value ?? null)} excluding ${rq.outliers.map((o) => `${o.schoolCode} (Class ${o.grade} enrollment ${fmtInt(o.enrollment)}, median ${fmtInt(o.median)})`).join("; ")}`,
+        source: "SikshaPulse data-quality check",
+        calculation: "Class enrollment above 20× the program median for that class is flagged; rate recomputed without the flagged school(s)",
+      })
+    : null;
   const S1 = b.add({ id: "S1", category: "risk", label: "Overall risk status (SikshaPulse engine)", value: risk.overallStatus, display: risk.overallStatus, source: "Risk engine", calculation: "Worst status across completion, evidence and attendance indicators" });
   const indIds = risk.indicators.map((ind, i) =>
     b.add({ id: `S${i + 2}`, category: "risk", label: `${ind.label} status`, value: ind.status, display: `${ind.label}: ${ind.status} (${fmtPct(ind.value)}, ${ind.gapToTarget ? `${fmtPp(ind.gapToTarget)} below target` : "at/above target"})`, source: "Risk engine", calculation: ind.explanation }),
@@ -138,7 +150,7 @@ export function buildGrantSpec(bundle: GrantBundle, records: SchoolRecord[], mon
             { text: `Against an approved budget of ${f(F1)}, ${f(F2)} were utilized this month, bringing cumulative utilization to ${f(F3)} (${f(F4)} of the approved budget).`, factIds: ids(F1, F2, F3, F4) },
             { text: finance.warnings.length ? `${f(F5)}; line-level rates in this report are recomputed as cumulative ÷ approved rather than taken from the supplied rate column.` : `${f(F5)}.`, factIds: ids(F5) },
           ]
-        : [{ text: "No finance rows are available for this grant and month.", factIds: [] }],
+        : [{ text: "No finance rows are available for this grant and month.", factIds: ids(P4) }],
     },
     { key: "outcomes", heading: "PBL outcomes", paragraphs: [{ text: `Across ${f(R1)} school records in the covered districts, ${f(R2)} schools completed a PBL project, a completion rate of ${f(R3)}.${C1 ? ` Month-over-month: ${f(C1)}.` : ""}`, factIds: ids(R1, R2, R3, C1) }] },
     {
@@ -146,16 +158,23 @@ export function buildGrantSpec(bundle: GrantBundle, records: SchoolRecord[], mon
       heading: "Evidence submission",
       paragraphs: [
         { text: `${f(R4)} of the schools that completed PBL submitted evidence, an evidence submission rate of ${f(R5)}.`, factIds: ids(R4, R5) },
-        ...(S6 ? [{ text: `The grant file reports ${f(S6)} because it divides by all sampled schools; this report uses PBL-conducting schools as the denominator.`, factIds: ids(S6, R5) }] : []),
+        ...(S6 ? [{ text: `The grant file reports ${f(S6)}, dividing by all sampled schools; this report uses PBL-conducting schools as the denominator.`, factIds: ids(S6, R5) }] : []),
       ],
     },
-    { key: "attendance", heading: "Attendance", paragraphs: [{ text: `Average PBL session attendance totalled ${f(R7)} against an enrollment of ${f(R6)} students across two subject sessions, an attendance rate of ${f(R8)}.`, factIds: ids(R7, R6, R8) }] },
+    {
+      key: "attendance",
+      heading: "Attendance",
+      paragraphs: [
+        { text: `Average PBL session attendance totalled ${f(R7)} against an enrollment of ${f(R6)} students across the Science and Math sessions, an attendance rate of ${f(R8)}.`, factIds: ids(R7, R6, R8) },
+        ...(Q1 ? [{ text: `Data-quality flag: the reported enrollment includes an extreme class-enrollment value; the attendance rate is ${f(Q1)}. The enrollment figure should be verified before the attendance rate is relied on.`, factIds: ids(Q1, R8) }] : []),
+      ],
+    },
     {
       key: "milestones",
       heading: "Milestones",
       paragraphs: msIds.length
         ? [{ text: `Recorded milestone status: ${msIds.map((x) => f(x)).join("; ")}.`, factIds: msIds }]
-        : [{ text: "No milestone information is recorded for this grant and month.", factIds: [] }],
+        : [{ text: "No milestone information is recorded for this grant and month.", factIds: ids(P4) }],
     },
     {
       key: "risks",
@@ -247,7 +266,7 @@ export function buildReviewSpec(summary: ReviewSummary): NarrativeSpec {
       heading: "Month-over-month changes",
       paragraphs: momIds.length
         ? [{ text: `Participation ${f(momIds[0])}; evidence ${f(momIds[1])}; attendance ${f(momIds[2])}. These are descriptive movements and do not by themselves establish cause.`, factIds: momIds }]
-        : [{ text: "This is the first reporting month in the dataset; no comparison is available.", factIds: [] }],
+        : [{ text: "This is the first reporting month in the dataset; no comparison is available.", factIds: [O1] }],
     },
     {
       key: "gaps",
@@ -258,14 +277,14 @@ export function buildReviewSpec(summary: ReviewSummary): NarrativeSpec {
       key: "critical_geographies",
       heading: "Critical and at-risk geographies",
       paragraphs: [
-        dIds.length ? { text: `Districts needing attention: ${dIds.map(f).join("; ")}.`, factIds: dIds } : { text: "No district is At Risk or Critical in this scope.", factIds: [] },
+        dIds.length ? { text: `Districts needing attention: ${dIds.map(f).join("; ")}.`, factIds: dIds } : { text: "No district is At Risk or Critical in this scope.", factIds: [T, O7] },
         ...(bIds.length ? [{ text: `Critical blocks: ${bIds.map(f).join("; ")}.`, factIds: bIds }] : []),
       ],
     },
     {
       key: "next_actions",
       heading: "Suggested next actions (proposed)",
-      paragraphs: aIds.length ? aIds.map((id) => ({ text: `${f(id)}. Owner, due date and status are application-generated proposals, not commitments.`, factIds: [id] })) : [{ text: "No actions proposed: all indicators are On Track.", factIds: [] }],
+      paragraphs: aIds.length ? aIds.map((id) => ({ text: `${f(id)}. Owner, due date and status are application-generated proposals, not commitments.`, factIds: [id] })) : [{ text: "No actions proposed: all indicators are On Track.", factIds: [T, O7] }],
     },
   ];
 

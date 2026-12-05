@@ -71,7 +71,8 @@ export function GrantsViewClient() {
   const [useAI, setUseAI] = useState(true);
 
   if (list.error) return <ErrorState message={list.error} onRetry={list.reload} />;
-  if (error && !d) return <ErrorState message={error} onRetry={reload} />;
+  // Never show the previous scope's data under a new filter selection.
+  if (error) return <ErrorState message={error} onRetry={reload} />;
   if (!d?.bundle || !d.month) return <PageSkeleton />;
   const b = d.bundle;
   const month = d.month;
@@ -107,7 +108,7 @@ export function GrantsViewClient() {
             {loading ? <InlineLoading /> : null}
             <NativeSelect label="Grant" testId="grant-select" className="w-full sm:w-60" value={p.grantId} onChange={(v) => setFilters({ grant: v })} options={d.grants.map((g) => ({ value: g.grantId, label: `${g.grantName} (${g.grantId})` }))} />
             <NativeSelect label="Reporting month" testId="grant-month" className="w-full sm:w-44" value={month} onChange={(v) => setFilters({ month: v })} options={b.months.map((x) => ({ value: x, label: monthLabel(x) }))} />
-            <Button className="self-end" onClick={generate} disabled={generating} data-testid="generate-grant-report">
+            <Button className="self-end" onClick={generate} disabled={generating || loading} data-testid="generate-grant-report">
               <Wand2 className="size-4" /> {generating ? "Generating…" : "Generate report section"}
             </Button>
           </>
@@ -207,6 +208,14 @@ export function GrantsViewClient() {
                 <span className="text-xs text-muted-foreground">Engine (worst indicator). Grant file: {perf?.riskStatus ?? "—"}</span>
               </div>
             </div>
+            {b.recomputed.outliers.length ? (
+              <Notice tone="warning">
+                <span data-testid="grant-outlier-notice">
+                  <strong>Data-quality flag:</strong> {b.recomputed.outliers.map((o) => `${o.schoolCode} (${o.district}) Class ${o.grade} enrollment ${fmtInt(o.enrollment)} vs program median ${fmtInt(o.median)}`).join("; ")}. The attendance rate above includes it as reported; excluding the flagged school it is <strong>{fmtPct(b.recomputed.attendanceExcludingOutliers?.value ?? null)}</strong>
+                  {b.recomputed.statusExcludingOutliers ? ` (overall ${b.recomputed.statusExcludingOutliers})` : ""}. Verify the enrollment figure before reporting it to the donor.
+                </span>
+              </Notice>
+            ) : null}
             {b.reconciliation.length ? (
               <div className="overflow-x-auto">
                 <h3 className="mb-1 text-xs font-medium text-muted-foreground">Reconciliation — supplied grant performance file vs recomputation from raw school data</h3>
@@ -287,7 +296,7 @@ export function GrantsViewClient() {
               <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <input type="checkbox" className="size-3.5 accent-[var(--primary)]" checked={useAI} onChange={(e) => setUseAI(e.target.checked)} /> Use AI if configured
               </label>
-              <Button size="sm" onClick={generate} disabled={generating}>
+              <Button size="sm" onClick={generate} disabled={generating || loading}>
                 <Wand2 className="size-3.5" /> {generating ? "Generating…" : current ? "Regenerate" : "Generate"}
               </Button>
             </>

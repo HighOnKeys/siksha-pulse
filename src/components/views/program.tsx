@@ -12,7 +12,7 @@ import { RateTrendChart, GeoBarChart } from "@/components/charts/charts";
 import { InsightList, KpiRow } from "./shared";
 import { geoColumns } from "./geo-columns";
 import { useApi } from "@/lib/client/use-api";
-import { useFilters } from "@/lib/client/use-filters";
+import { useCanonicalFilters, useFilters } from "@/lib/client/use-filters";
 import { fmtInt, fmtPct, fmtPp, shortBlock } from "@/lib/format";
 import type { ProgramView, SchoolRow } from "@/lib/services/program";
 import type { GradeMetrics, SubjectMetrics } from "@/lib/types";
@@ -49,12 +49,12 @@ const schoolColumns: Column<SchoolRow>[] = [
   { key: "name", header: "School", cell: (r) => r.schoolName, value: (r) => r.schoolName },
   { key: "block", header: "Block", cell: (r) => <span className="whitespace-nowrap">{shortBlock(r.block)}</span>, value: (r) => r.block },
   { key: "pbl", header: "PBL", cell: (r) => (r.pblConducted ? "Yes" : <span className="text-[#a11d1e]">No</span>), value: (r) => (r.pblConducted ? "Yes" : "No") },
-  { key: "ev", header: "Evidence", cell: (r) => (r.pblConducted ? (r.evidenceSubmitted ? "Yes" : <span className="text-[#9a3b12]">No</span>) : "—"), value: (r) => (r.evidenceSubmitted ? "Yes" : "No") },
+  { key: "ev", header: "Evidence", cell: (r) => (r.pblConducted ? (r.evidenceSubmitted ? "Yes" : <span className="text-[#9a3b12]">No</span>) : "—"), value: (r) => (r.pblConducted ? (r.evidenceSubmitted ? "Yes" : "No") : "N/A") },
   { key: "classes", header: "Declared classes / subject", cell: (r) => <span className="text-xs whitespace-nowrap text-muted-foreground">{r.classesRaw} · {r.subjectRaw}{r.declarationMismatch ? <span className="ml-1 text-amber-700" title="Attendance recorded for an undeclared grade/subject">⚑</span> : null}</span>, value: (r) => `${r.classesRaw} / ${r.subjectRaw}` },
-  { key: "enr", header: "Enrollment", cell: (r) => fmtInt(r.enrollment), value: (r) => r.enrollment, align: "right" },
+  { key: "enr", header: "Enrollment", cell: (r) => (r.enrollmentOutlier ? <span className="font-medium text-amber-800" title="Class enrollment outlier: above 20× the program median for that class">⚑ {fmtInt(r.enrollment)}</span> : fmtInt(r.enrollment)), value: (r) => r.enrollment, align: "right" },
   { key: "att", header: "Attendance", cell: (r) => fmtInt(r.attendance), value: (r) => r.attendance, align: "right" },
   { key: "rate", header: "Rate", cell: (r) => fmtPct(r.attendanceRate), value: (r) => r.attendanceRate, align: "right" },
-  { key: "risk", header: "Status (supplied)", cell: (r) => <StatusBadge status={r.riskStatus} />, value: (r) => r.riskStatus },
+  { key: "risk", header: "Attendance band", cell: (r) => <StatusBadge status={r.riskStatus} />, value: (r) => r.riskStatus },
   { key: "src", header: "Source", cell: (r) => <span className="text-[11px] whitespace-nowrap text-muted-foreground">{r.source}</span>, value: (r) => r.source },
 ];
 
@@ -97,6 +97,7 @@ export function ProgramViewClient() {
   const { filters, setFilters, query } = useFilters();
   const { data, error, loading, reload } = useApi<ProgramView>(`/api/program?${query}`);
   const view = data;
+  useCanonicalFilters(loading || error || !view ? undefined : view.filters);
   const [tab, setTab] = useState<string>(() => (filters.block ? "schools" : filters.district ? "blocks" : "districts"));
 
   // Drill-down: selecting a district shows its blocks; selecting a block shows its schools.
@@ -113,7 +114,8 @@ export function ProgramViewClient() {
     return view.filters.district ? view.blocks.filter((b) => b.district === view.filters.district).map((b, i) => ({ ...b, rank: i + 1 })) : view.blocks;
   }, [view]);
 
-  if (error && !view) return <ErrorState message={error} onRetry={reload} />;
+  // Never show the previous scope's data under a new filter selection.
+  if (error) return <ErrorState message={error} onRetry={reload} />;
   if (!view) return <PageSkeleton />;
   const f = view.filters;
   const scoped = !!(f.grade || f.subject);
@@ -146,7 +148,16 @@ export function ProgramViewClient() {
       <div className="space-y-4">
         {scoped ? (
           <Notice>
-            Grade/subject filters rescope <strong>enrollment and attendance</strong> to the selected class and subject sessions (denominator = enrollment × subjects in scope). Participation and evidence are recorded once per school, so they are not grade- or subject-specific.
+            Grade/subject filters rescope <strong>enrollment and attendance</strong> — including the school table and each school&apos;s attendance band — to the selected class and subject sessions (denominator = enrollment × subjects in scope). Participation and evidence are recorded once per school, so they are not grade- or subject-specific.
+          </Notice>
+        ) : null}
+        {view.dataQuality.outliers.length ? (
+          <Notice tone="warning" className="flex gap-2">
+            <span data-testid="outlier-notice">
+              <strong>Data-quality flag:</strong> {view.dataQuality.outliers.length} class enrollment{view.dataQuality.outliers.length > 1 ? "s in this scope exceed" : " in this scope exceeds"} 20× the program median (
+              {view.dataQuality.outliers.map((o) => `${o.schoolCode} Class ${o.grade}: ${fmtInt(o.enrollment)} vs median ${fmtInt(o.median)}`).join("; ")}). Figures are shown as reported. Attendance excluding the affected school{view.dataQuality.outliers.length > 1 ? "s" : ""}: <strong>{fmtPct(view.dataQuality.attendanceExcludingOutliers?.value ?? null)}</strong>
+              {view.dataQuality.statusExcludingOutliers ? <> (overall {view.dataQuality.statusExcludingOutliers} vs {view.risk.overallStatus} as reported)</> : null}.
+            </span>
           </Notice>
         ) : null}
         <KpiRow view={view} />

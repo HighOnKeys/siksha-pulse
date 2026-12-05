@@ -1,5 +1,6 @@
 import { safeDiv } from "@/lib/format";
 import { assessMetrics, classifyRisk, rankByPriority } from "@/lib/metrics/risk";
+import { ENROLLMENT_OUTLIER_FACTOR } from "@/lib/config/risk";
 import {
   GRADES,
   SUBJECTS,
@@ -13,7 +14,7 @@ import {
   type ProgramFilters,
   type ProgramMetrics,
   type RateMetric,
-  type RiskStatus,
+  type RiskStatusOrNoData,
   type SchoolRecord,
   type Subject,
   type SubjectMetrics,
@@ -57,6 +58,47 @@ export function recordAttendance(r: SchoolRecord, scope: Scope): { enrollment: n
   return { enrollment, attendance, seatSessions: enrollment * scope.subjects.length };
 }
 
+/** A school's attendance rate and band for the given scope (school risk = attendance band, as in the supplied data). */
+export function schoolScoped(r: SchoolRecord, scope: Scope) {
+  const a = recordAttendance(r, scope);
+  const attendanceRate = safeDiv(a.attendance, a.seatSessions);
+  const status: RiskStatusOrNoData = attendanceRate === null ? "No Data" : classifyRisk(attendanceRate);
+  return { ...a, attendanceRate, status };
+}
+
+export interface EnrollmentOutlier {
+  schoolCode: string;
+  schoolName: string;
+  district: string;
+  block: string;
+  month: MonthKey;
+  grade: Grade;
+  enrollment: number;
+  median: number;
+}
+
+function median(xs: number[]): number {
+  if (!xs.length) return 0;
+  const s = [...xs].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+/** Program-wide median enrollment per class (computed once over all records). */
+export function enrollmentMedians(records: SchoolRecord[]): Record<Grade, number> {
+  return Object.fromEntries(GRADES.map((g) => [g, median(records.map((r) => r.enrollment[g]))])) as Record<Grade, number>;
+}
+
+/** Class enrollments above ENROLLMENT_OUTLIER_FACTOR × the class median. Values are flagged, never altered. */
+export function findEnrollmentOutliers(records: SchoolRecord[], medians: Record<Grade, number> = enrollmentMedians(records), grades: Grade[] = [...GRADES]): EnrollmentOutlier[] {
+  const out: EnrollmentOutlier[] = [];
+  for (const r of records)
+    for (const g of grades)
+      if (medians[g] > 0 && r.enrollment[g] > ENROLLMENT_OUTLIER_FACTOR * medians[g])
+        out.push({ schoolCode: r.schoolCode, schoolName: r.schoolName, district: r.district, block: r.block, month: r.month, grade: g, enrollment: r.enrollment[g], median: medians[g] });
+  return out;
+}
+
 /**
  * Core weighted aggregation. Rates are always Σnumerator / Σdenominator —
  * never an average of per-school percentages.
@@ -77,7 +119,7 @@ export function computeMetrics(records: SchoolRecord[], month: MonthKey, scope: 
     seat = 0,
     condAtt = 0,
     condSeat = 0;
-  const dist: Record<RiskStatus, number> = { "On Track": 0, Behind: 0, "At Risk": 0, Critical: 0 };
+  const dist: Record<RiskStatusOrNoData, number> = { "On Track": 0, Behind: 0, "At Risk": 0, Critical: 0, "No Data": 0 };
   for (const r of records) {
     schools.add(r.schoolCode);
     if (r.pblConducted) participating++;
@@ -90,7 +132,8 @@ export function computeMetrics(records: SchoolRecord[], month: MonthKey, scope: 
       condAtt += a.attendance;
       condSeat += a.seatSessions;
     }
-    dist[r.supplied.riskStatus]++;
+    const sRate = safeDiv(a.attendance, a.seatSessions);
+    dist[sRate === null ? "No Data" : classifyRisk(sRate)]++;
   }
   return {
     month,

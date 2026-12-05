@@ -44,7 +44,8 @@ export function OverviewView() {
     };
   }, [view, metric]);
 
-  if (error && !view) return <ErrorState message={error} onRetry={reload} />;
+  // Never show the previous scope's data under a new filter selection.
+  if (error) return <ErrorState message={error} onRetry={reload} />;
   if (!view || !derived) return <PageSkeleton />;
   const month = view.filters.month;
 

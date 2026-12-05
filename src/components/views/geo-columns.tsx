@@ -38,8 +38,10 @@ export function geoColumns(level: "district" | "block", opts: { showDistrict?: b
       cell: (r) => (
         <span className="inline-flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
           <StatusBadge status={r.status} />
+          {r.outlierSchools ? <span className="text-xs text-amber-700" title={`${r.outlierSchools} school(s) with a class-enrollment outlier — see Data & Methodology`} aria-label="Enrollment outlier flag">⚑</span> : null}
           <InfoTip label={`Why ${r.name} is ${r.status}`}>
             <span className="block font-medium">{r.explanation}</span>
+            {r.outlierSchools ? <span className="mt-1 block text-amber-200">Includes {r.outlierSchools} school(s) with a class-enrollment outlier; the classification may be driven by it.</span> : null}
             {r.followUps.length ? <span className="mt-1 block">Follow-up: {r.followUps[0]}</span> : null}
           </InfoTip>
         </span>

@@ -122,7 +122,7 @@ src/lib/grants/           finance, performance recomputation, reconciliation, ev
 src/lib/services/         program view, review summary, recommended actions, HTTP helpers
 src/lib/ai/               fact builders, prompts, guardrails, providers, narrative pipeline
 src/lib/assistant/        intent router and retrieval answers
-tests/unit/               Vitest (99 tests)       tests/e2e/   Playwright (6 tests)
+tests/unit/               Vitest (131 tests)      tests/e2e/   Playwright (10 tests)
 docs/screenshots/         README images
 ```
 
@@ -145,6 +145,24 @@ docs/screenshots/         README images
    - 39 supplied line-level utilization rates do not equal cumulative ÷ approved.
    - SikshaPulse uses the supplied cumulative values, recomputes the rates, and lists every discrepancy.
 5. **Grant performance** reproduces exactly from the raw PBL rows of each grant's covered districts, with one exception: the supplied `evidence_submission_rate` divides by **all sampled schools**, not by PBL-conducting schools. For Grant AA in September that is 521 ÷ 661 = 78.8%, versus 521 ÷ 618 = 84.3%. Reports use the assignment's definition and state the difference explicitly (fact S6).
+6. **Four schools report an implausible class enrollment**, about 100× the program median for that class (medians are 44–49). The values are the same in all three months:
+
+   | School | District | Class | Enrollment |
+   |---|---|---|---|
+   | SYN-1266-ABWR | District D | 6 | 4,626 |
+   | SYN-2219-ADHI | District M | 7 | 4,136 |
+   | SYN-1417-ACCM | District S | 8 | 4,410 |
+   | SYN-302-AALP | District AA | 6 | 4,530 |
+
+   The values reconcile with the supplied derived totals, so they are **kept as reported**. The app flags any class enrollment above 20× the median, set by `ENROLLMENT_OUTLIER_FACTOR` in the risk config. The flag appears:
+   - as a data-quality check;
+   - with ⚑ markers in district, block and school tables;
+   - in a notice and an insight that show the attendance rate with and without the flagged school;
+   - in grant reports, as fact Q1.
+
+   This matters for decisions:
+   - **District AA** is Critical at 30.1% attendance only because of SYN-302-AALP. Without that school it is 59.1%, which is At Risk.
+   - **Grant AA**, which covers District S, is At Risk at 59.5%. Without SYN-1417-ACCM it is Behind at 61.7%.
 
 ## 9. Data model
 
@@ -222,6 +240,8 @@ September results: districts are 3 Critical, 14 At Risk and 21 Behind. Blocks ar
 2. The **enrollment denominator includes schools that did not conduct PBL**, matching the supplied derived field. The alternative “among conducting schools” rate is shown in the KPI tooltip.
 3. **Grade and subject filters rescope attendance and enrollment only.** Participation and evidence are recorded per school, not per grade or subject, so they stay school-level, and the UI says so whenever those filters are active.
 4. **Undeclared attendance is kept.** 2,560 rows have this mismatch, and it is flagged rather than silently dropped.
+6. **Grade and subject filters also apply to the school table and to each school's attendance band.** A Class 7 Math filter shows each school's Class 7 enrollment, its Math attendance and the matching band. Without filters, the band equals the supplied `risk_status`. A school with no enrollment in scope is shown as "No Data", not Critical.
+7. **Enrollment outliers are flagged, not removed** (see §8, finding 6).
 5. Rows with missing required values are **rejected, never zero-filled**. The supplied files have none.
 
 ## 14. AI architecture
@@ -246,12 +266,23 @@ facts (ai/facts.ts)  →  prompt (system rules + JSON facts + section plan)  →
 
 Implemented in `src/lib/ai/guardrails.ts`. Every LLM narrative must pass all of these checks:
 
-1. **Schema validity**, and exactly the expected section keys.
-2. **Cited fact IDs** must exist in the fact set. Every paragraph containing figures must cite at least one.
-3. **Every number** in the text must match a fact value (tolerance 0.051). Identifiers, dates and entity names are stripped first.
-4. **District, block, grant and donor names** must be in the allowed entity list. No new geographies or donors are allowed.
-5. **No causal claims.** Phrases such as “due to”, “led to”, “because of the program”, or “resulted in” are rejected. The data is observational.
-6. **No media-reality claims.** Evidence may not be called real photographs or published media. A negation check allows the required disclaimer.
+1. **Structure.** The output must be valid against the schema, and each expected section key must appear exactly once. Headings are never taken from the model; the planned headings are used.
+2. **Citations.** Every paragraph must cite at least one fact, and every cited ID must exist.
+3. **Numbers are checked against the paragraph's own citations.** Each number must appear in one of the facts that paragraph cites, at the precision it is written. For example, 93.5 may be written as "94%", but 0.935 may not be written as "0.9". In addition:
+   - Units must match: a count shown as "96 units" cannot be written as "96%".
+   - Signs and direction words must agree with the fact: a +6.9 pp change cannot be described as "fell".
+   - Only exact, known identifiers are exempt from the number check: real grant IDs, dates found in the facts, Classes 6–8, P1–P4 and fact IDs. Text in brackets is checked too.
+4. **No unsupported words.** Number words ("three hundred"), multiplicative claims ("doubled", "twice", "halved") and superlatives ("highest", "record", "ever") are rejected unless a cited fact uses the same word.
+5. **Entities.** Every district, donor, block, school name, school code, ID and date mentioned must occur in the fact set. District matching is case-insensitive and handles plurals and lists ("Districts B and C", "Q district"). A district-scoped review may mention only districts that appear in its own facts.
+6. **No causal claims.** Rejected phrases include "because", "due to", "owing to", "led to", "contributed to", "boosted", "helped", "driven by" and "therefore". The data is observational.
+7. **No media-reality claims.** Rejected phrases include "real photographs", "news coverage", "featured in the press" and named newspapers. Only the exact synthetic-asset disclaimers are exempt, not any nearby "not".
+8. **No markup or links**, so text copied or exported as Markdown can never become a live link or HTML. The Markdown export also escapes control characters.
+
+Text inside facts, such as finance notes and milestone names, is passed to the model as data. The system prompt says it is never an instruction.
+
+**Known residual risk:** the noun after a number is not checked. "661 districts" passes when the cited fact says "661" school records. Citations and the source panel let a reviewer catch this.
+
+Every deterministic narrative is run through the same validator in the test suite: all 9 grant-months and 117 review scopes.
 
 The UI keeps the **narrative, the evidence list and the source-fact panel separate**, and every citation chip highlights its fact.
 
@@ -264,7 +295,7 @@ Every fact builder also produces a **deterministic narrative**: templated senten
 - the provider errors or times out, or
 - the LLM output fails validation twice.
 
-Auth or decline errors are not retried. The report shows a badge (`Deterministic narrative · no LLM`), and if an LLM draft was rejected, the reason is shown in an amber notice. The rest of the app (metrics, risk, review summary, actions, assistant) never needs AI.
+Auth, permission, 4xx and decline errors are not retried. Both attempts share one time budget, `AI_TIMEOUT_MS` (default 25 s), enforced by an abort signal plus a hard deadline, so a hanging provider still falls back. The SDK does no retries of its own, and the AI routes set `maxDuration = 60`. Raw provider error text is logged on the server and never sent to the browser. The report shows a badge (`Deterministic narrative · no LLM`), and if an LLM draft was rejected, the reason is shown in an amber notice. The rest of the app (metrics, risk, review summary, actions, assistant) never needs AI.
 
 ## 17. Environment variables
 
@@ -277,7 +308,7 @@ See `.env.example`. **None are required.**
 | `ANTHROPIC_MODEL` | `claude-opus-5-5` | Anthropic model ID |
 | `GEMINI_API_KEY` | — | Enables Gemini |
 | `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model ID |
-| `AI_TIMEOUT_MS` | `45000` | Per-request timeout |
+| `AI_TIMEOUT_MS` | `25000` | Total LLM time budget per narrative, covering both attempts |
 
 ## 18. Local setup
 
@@ -316,21 +347,28 @@ npm run test:e2e
 npm run typecheck && npm run lint
 ```
 
-- **Unit tests (Vitest, 99 tests in 6 files):**
+- **Unit tests (Vitest, 131 tests in 8 files):**
   - ingestion (header and row validation, rejecting missing values, duplicates, BOM)
   - metrics (weighted rates, zero denominators, scope, pp vs. relative change)
   - risk boundaries (all six boundary values), worst-indicator status, ranking
   - grants (budget counted once = 425/359/316, chain and rate warnings, reconciliation, evidence linking)
   - AI guardrails (invented numbers, unknown fact IDs, unknown districts, causal language, media claims, retry then fallback using a mock provider)
   - assistant routing and declining out-of-scope questions
-- **End-to-end tests (Playwright, 6 tests, AI disabled):**
+  - `audit-regressions.test.ts`: one test for each defect found in the independent audit. It covers every guardrail bypass, scoped school rows, enrollment outliers, the hanging-provider deadline, CSV formula escaping and filter normalisation.
+  - `deterministic-selfcheck.test.ts`: every deterministic grant and review narrative passes the guardrails.
+- **End-to-end tests (Playwright, 10 tests, AI disabled):**
   - overview KPIs
   - program filter and drill-down
   - grant report generation with synthetic labels
   - review generation
   - assistant, including an out-of-scope question
   - AI status endpoint does not leak keys
+  - combined district + grade + subject filters, checked against independently computed values (KPIs, school rows, outlier notice)
+  - a `?block=`-only shared link
+  - a failed refetch shows an error, not stale data
+  - upload size and type limits
   - The first run needs `npx playwright install chromium`.
+- **Independent cross-check:** during the audit, a separate Python script recomputed the metrics from the raw CSVs for 96 filter combinations. It covered KPIs, the previous-month comparison, the trend, the district and block tables and school rows, and matched the API exactly. The finance aggregation was checked the same way for all 9 grant-months.
 
 ## 21. Deployment
 
@@ -357,11 +395,12 @@ For any other Node host, run `npm ci && npm run build && npm start`.
 
 - **Already in place:**
   - Zod validation on every request body and query parameter.
-  - Upload size and type limits; path-traversal checks on evidence paths.
+  - Upload `Content-Length` and content-type are checked before the body is read; path-traversal checks on evidence paths.
+  - CSV exports neutralise spreadsheet formulas (`=`, `+`, `-`, `@`).
   - Errors are logged on the server, and the client receives safe messages.
   - Keys are server-only.
   - The AI status endpoint is evaluated per request, not frozen at build time.
-  - The LLM has a timeout and a single retry.
+  - The LLM has one overall deadline and a single retry, with raw provider errors kept server-side.
   - The deterministic fallback means AI outages never break a workflow.
 - **For real deployments:**
   - a database (Postgres) with an import history

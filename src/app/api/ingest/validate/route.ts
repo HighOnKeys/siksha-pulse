@@ -9,6 +9,11 @@ const MAX_BYTES = 5 * 1024 * 1024;
  * `npm run seed` to import files placed in data/raw/pbl.
  */
 export const POST = withErrors(async (req: Request) => {
+  // Reject oversized or non-multipart bodies BEFORE buffering them into memory.
+  const len = Number(req.headers.get("content-length") ?? NaN);
+  if (!Number.isFinite(len)) return jsonError(411, "Content-Length header is required.");
+  if (len > MAX_BYTES + 64 * 1024) return jsonError(413, "File is larger than 5 MB.");
+  if (!(req.headers.get("content-type") ?? "").startsWith("multipart/form-data")) return jsonError(415, "Upload a CSV file as multipart/form-data (field “file”).");
   let form: FormData;
   try {
     form = await req.formData();

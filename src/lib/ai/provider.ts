@@ -10,7 +10,7 @@ import { z } from "zod";
 export interface AIProvider {
   id: "anthropic" | "gemini";
   model: string;
-  generateJSON(system: string, user: string): Promise<unknown>;
+  generateJSON(system: string, user: string, signal?: AbortSignal): Promise<unknown>;
 }
 
 export interface AIStatus {
@@ -31,22 +31,23 @@ const WireSchema = z.object({
   ),
 });
 
-const timeoutMs = () => Number(process.env.AI_TIMEOUT_MS ?? 45000);
+const timeoutMs = () => Number(process.env.AI_TIMEOUT_MS ?? 25000);
 
 class AnthropicProvider implements AIProvider {
   id = "anthropic" as const;
   private client: Anthropic;
   constructor(public model: string) {
-    this.client = new Anthropic({ timeout: timeoutMs(), maxRetries: 1 });
+    // No SDK-level retries: the narrative service owns the retry and the overall deadline.
+    this.client = new Anthropic({ timeout: timeoutMs(), maxRetries: 0 });
   }
-  async generateJSON(system: string, user: string) {
+  async generateJSON(system: string, user: string, signal?: AbortSignal) {
     const res = await this.client.messages.parse({
       model: this.model,
       max_tokens: 8000,
       system,
       messages: [{ role: "user", content: user }],
       output_config: { effort: "low", format: zodOutputFormat(WireSchema) },
-    });
+    }, { signal });
     if (res.stop_reason === "refusal") throw new Error("Model declined the request");
     if (res.stop_reason === "max_tokens") throw new Error("Model output was truncated");
     if (!res.parsed_output) throw new Error("Model returned no parseable JSON");
@@ -57,8 +58,8 @@ class AnthropicProvider implements AIProvider {
 class GeminiProvider implements AIProvider {
   id = "gemini" as const;
   constructor(public model: string, private key: string) {}
-  async generateJSON(system: string, user: string) {
-    const ctrl = AbortSignal.timeout(timeoutMs());
+  async generateJSON(system: string, user: string, signal?: AbortSignal) {
+    const ctrl = signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs())]) : AbortSignal.timeout(timeoutMs());
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent`, {
       method: "POST",
       signal: ctrl,
@@ -89,10 +90,15 @@ export function getAIStatus(): AIStatus {
   return { enabled: false, provider: "none", model: null, reason: "No AI API key configured. Deterministic narratives are used." };
 }
 
+/** Returns null (→ deterministic mode) if no provider is configured or it cannot be constructed. */
 export function getProvider(): AIProvider | null {
   const s = getAIStatus();
   if (!s.enabled || !s.model) return null;
-  if (s.provider === "anthropic") return new AnthropicProvider(s.model);
-  if (s.provider === "gemini") return new GeminiProvider(s.model, process.env.GEMINI_API_KEY!);
+  try {
+    if (s.provider === "anthropic") return new AnthropicProvider(s.model);
+    if (s.provider === "gemini") return new GeminiProvider(s.model, process.env.GEMINI_API_KEY!);
+  } catch (e) {
+    console.error("[ai] provider construction failed:", e instanceof Error ? e.message : e);
+  }
   return null;
 }

@@ -3,7 +3,11 @@ import {
   aggregateDistricts,
   compareMetrics,
   computeMetrics,
+  enrollmentMedians,
   filterRecords,
+  findEnrollmentOutliers,
+  schoolScoped,
+  type Scope,
   gradeBreakdown,
   previousMonth,
   scopeFromFilters,
@@ -57,10 +61,12 @@ export interface GeoRow {
   explanation: string;
   followUps: string[];
   smallSample: boolean;
+  /** Schools in this geography with a flagged class-enrollment outlier (in the active grade scope). */
+  outlierSchools: number;
   rank: number;
 }
 
-export function toGeoRow(g: GeographyMetrics, rank: number): GeoRow {
+export function toGeoRow(g: GeographyMetrics, rank: number, outlierSchools = 0): GeoRow {
   const ind = Object.fromEntries(g.risk.indicators.map((i) => [i.indicator, i.status])) as Record<IndicatorKey, RiskStatusOrNoData>;
   return {
     key: g.key,
@@ -84,6 +90,7 @@ export function toGeoRow(g: GeographyMetrics, rank: number): GeoRow {
     explanation: g.risk.explanation,
     followUps: g.risk.indicators.filter((i) => i.status !== "On Track").map((i) => `${i.label}: ${i.followUp}`),
     smallSample: g.risk.smallSample,
+    outlierSchools,
     rank,
   };
 }
@@ -136,6 +143,21 @@ export function getProgramView(ds: DatasetLike, filters: ProgramFilters) {
   const districts = aggregateDistricts(ds.records, { ...filters, block: undefined }, ds.months);
   const blocks = aggregateBlocks(ds.records, { ...filters, block: undefined }, ds.months);
   const schools = filters.block || filters.district ? cur : [];
+
+  // Data-quality: class-enrollment outliers inside the active scope (flagged, never removed from headline metrics).
+  const medians = enrollmentMedians(ds.records);
+  const outliers = findEnrollmentOutliers(cur, medians, scope.grades);
+  const outlierCodes = new Set(outliers.map((o) => o.schoolCode));
+  const monthOutlierCodes = new Set(findEnrollmentOutliers(ds.records.filter((r) => r.month === filters.month), medians, scope.grades).map((o) => o.schoolCode));
+  const countIn = (pred: (r: SchoolRecord) => boolean) => ds.records.filter((r) => r.month === filters.month && monthOutlierCodes.has(r.schoolCode) && pred(r)).length;
+  const sensitivity = outliers.length ? computeMetrics(cur.filter((r) => !outlierCodes.has(r.schoolCode)), filters.month, scope) : null;
+  const dataQuality = {
+    outliers,
+    medians,
+    attendanceExcludingOutliers: sensitivity ? sensitivity.attendance : null,
+    statusExcludingOutliers: sensitivity ? assessMetrics(sensitivity).overallStatus : null,
+  };
+
   return {
     filters,
     scopeLabel: describeScope(filters),
@@ -145,12 +167,13 @@ export function getProgramView(ds: DatasetLike, filters: ProgramFilters) {
     comparison,
     risk,
     trend,
-    districts: districts.map((d, i) => toGeoRow(d, i + 1)),
-    blocks: blocks.map((b, i) => toGeoRow(b, i + 1)),
+    districts: districts.map((d, i) => toGeoRow(d, i + 1, countIn((r) => r.district === d.key))),
+    blocks: blocks.map((b, i) => toGeoRow(b, i + 1, countIn((r) => r.block === b.key))),
     grades: gradeBreakdown(cur, scope.subjects),
     subjects: subjectBreakdown(cur, scope.grades),
-    schools: schools.map(toSchoolRow),
-    insights: buildInsights(ds, filters, metrics, previous, districts, blocks),
+    schools: schools.map((r) => toSchoolRow(r, scope, outlierCodes.has(r.schoolCode))),
+    dataQuality,
+    insights: [...buildInsights(ds, filters, metrics, previous, districts, blocks), ...outlierInsights(cur, outliers, scope, filters.month)],
     options: {
       months: ds.months,
       districts: ds.districts,
@@ -160,7 +183,9 @@ export function getProgramView(ds: DatasetLike, filters: ProgramFilters) {
 }
 export type ProgramView = ReturnType<typeof getProgramView>;
 
-export function toSchoolRow(r: SchoolRecord) {
+/** School row for the active scope: enrollment/attendance/rate/status follow the grade and subject filters. */
+export function toSchoolRow(r: SchoolRecord, scope: Scope, enrollmentOutlier = false) {
+  const s = schoolScoped(r, scope);
   return {
     id: r.id,
     schoolCode: r.schoolCode,
@@ -171,17 +196,37 @@ export function toSchoolRow(r: SchoolRecord) {
     evidenceSubmitted: r.evidenceSubmitted,
     classesRaw: r.classesRaw,
     subjectRaw: r.subjectRaw,
-    enrollment: r.supplied.totalEnrollment,
-    attendance: r.supplied.totalAttendance,
-    attendanceRate: r.supplied.attendanceRate,
-    riskStatus: r.supplied.riskStatus,
+    enrollment: s.enrollment,
+    attendance: s.attendance,
+    attendanceRate: s.attendanceRate,
+    riskStatus: s.status,
     declarationMismatch: r.declarationMismatch,
+    enrollmentOutlier,
     source: `${r.source.file} · row ${r.source.row}`,
   };
 }
 export type SchoolRow = ReturnType<typeof toSchoolRow>;
 
 /* ------------------------------ Insights ------------------------------ */
+
+/** One data-quality insight per affected district: status as reported vs. excluding the outlier school(s). */
+function outlierInsights(cur: SchoolRecord[], outliers: ReturnType<typeof findEnrollmentOutliers>, scope: Scope, month: MonthKey): ProgramInsight[] {
+  const byDistrict = new Map<string, Set<string>>();
+  for (const o of outliers) (byDistrict.get(o.district) ?? byDistrict.set(o.district, new Set()).get(o.district)!).add(o.schoolCode);
+  return [...byDistrict.entries()].map(([district, codes]) => {
+    const recs = cur.filter((r) => r.district === district);
+    const asReported = computeMetrics(recs, month, scope);
+    const excl = computeMetrics(recs.filter((r) => !codes.has(r.schoolCode)), month, scope);
+    const list = outliers.filter((o) => o.district === district).map((o) => `${o.schoolCode} Class ${o.grade} enrollment ${fmtInt(o.enrollment)} (median ${fmtInt(o.median)})`);
+    return {
+      id: `outlier-${district}`,
+      kind: "data-quality" as const,
+      severity: "warning" as const,
+      title: `${district}: enrollment outlier affects attendance`,
+      detail: `${list.join("; ")}. Attendance as reported ${fmtPct(asReported.attendance.value)} (${assessMetrics(asReported).overallStatus}); excluding ${codes.size === 1 ? "this school" : "these schools"} ${fmtPct(excl.attendance.value)} (${assessMetrics(excl).overallStatus}). Verify the enrollment figure before acting on this classification.`,
+    };
+  });
+}
 
 const ppText = (v: number | null) => (v === null ? "n/a" : fmtPp(v, 1, true));
 

@@ -12,8 +12,9 @@ import { PriorityBadge, StatusBadge } from "@/components/kit/status";
 import { ReportView } from "@/components/report/report-view";
 import { InsightList } from "./shared";
 import { postJson, useApi } from "@/lib/client/use-api";
-import { useFilters } from "@/lib/client/use-filters";
+import { useCanonicalFilters, useFilters } from "@/lib/client/use-filters";
 import { fmtPct, fmtPp, monthLabel } from "@/lib/format";
+import { toCsvText } from "@/lib/csv";
 import type { GeoRow, ReviewSummary } from "@/lib/services/program";
 import type { GeneratedReport, IndicatorAssessment, MonthlyComparison, ProgramInsight, ProgramMetrics, RecommendedAction, RiskAssessment } from "@/lib/types";
 
@@ -75,16 +76,20 @@ function summaryMarkdown(d: ReviewResponse): string {
   return out.join("\n");
 }
 
+const REVIEW_KEYS = ["month", "district"] as const;
+
 export function ReviewViewClient() {
-  const { filters, query } = useFilters(["month", "district"]);
+  const { filters, query } = useFilters(REVIEW_KEYS);
   const { data, error, loading, reload } = useApi<ReviewResponse>(`/api/review?${query}`);
   const d = data;
+  useCanonicalFilters(loading || error || !d ? undefined : d.filters, REVIEW_KEYS);
   const [report, setReport] = useState<GeneratedReport | null>(null);
   const [generating, setGenerating] = useState(false);
   const [useAI, setUseAI] = useState(true);
   const [reportKey, setReportKey] = useState("");
 
-  if (error && !d) return <ErrorState message={error} onRetry={reload} />;
+  // Never show the previous scope's data under a new filter selection.
+  if (error) return <ErrorState message={error} onRetry={reload} />;
   if (!d) return <PageSkeleton />;
   const s = d.sections;
   const key = `${d.filters.month}|${d.filters.district ?? ""}`;
@@ -161,7 +166,7 @@ export function ReviewViewClient() {
         <Section
           title="9 · Suggested next actions"
           description="* Owner, due date and status are proposed, application-generated values — not real commitments. Due dates are derived from the reporting month end + priority SLA."
-          actions={<Button size="sm" variant="outline" onClick={() => downloadText(`actions_${d.filters.month}.csv`, ["id,title,target,supporting_metric,priority,proposed_owner,proposed_due_date,proposed_status", ...s.actions.map((a) => [a.id, a.title, a.target, a.supportingMetric, a.priority, a.proposedOwner, a.proposedDueDate, a.proposedStatus].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))].join("\n"), "text/csv")}>Export actions CSV</Button>}
+          actions={<Button size="sm" variant="outline" onClick={() => downloadText(`actions_${d.filters.month}.csv`, toCsvText(["id", "title", "target", "supporting_metric", "priority", "proposed_owner", "proposed_due_date", "proposed_status"], s.actions.map((a) => [a.id, a.title, a.target, a.supportingMetric, a.priority, a.proposedOwner, a.proposedDueDate, a.proposedStatus])), "text/csv")}>Export actions CSV</Button>}
         >
           <DataTable testId="actions-table" rows={s.actions} columns={actionColumns} rowKey={(a) => a.id} pageSize={10} />
         </Section>
@@ -175,7 +180,7 @@ export function ReviewViewClient() {
               <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <input type="checkbox" className="size-3.5 accent-[var(--primary)]" checked={useAI} onChange={(e) => setUseAI(e.target.checked)} /> Use AI if configured
               </label>
-              <Button size="sm" onClick={generate} disabled={generating} data-testid="generate-review">
+              <Button size="sm" onClick={generate} disabled={generating || loading} data-testid="generate-review">
                 <Wand2 className="size-3.5" /> {generating ? "Generating…" : currentReport ? "Regenerate" : "Generate narrative"}
               </Button>
             </>

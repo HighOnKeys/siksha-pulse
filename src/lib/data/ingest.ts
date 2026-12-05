@@ -2,6 +2,8 @@ import Papa from "papaparse";
 import { z } from "zod";
 import { PBL_COLUMNS } from "./columns";
 import { classifyRisk } from "@/lib/metrics/risk";
+import { findEnrollmentOutliers } from "@/lib/metrics/aggregate";
+import { ENROLLMENT_OUTLIER_FACTOR } from "@/lib/config/risk";
 import type { DataValidationReport, Grade, MonthKey, SchoolRecord, Subject } from "@/lib/types";
 
 /* ----------------------------- Row schema ----------------------------- */
@@ -265,5 +267,18 @@ export function runConsistencyChecks(records: SchoolRecord[]): DataValidationRep
       passed: declMismatch === 0,
       detail: `${declMismatch} PBL-conducting rows record attendance in a grade/subject they did not declare. Attendance is used as reported; declarations are used only for coverage statistics.`,
     },
+    (() => {
+      const out = findEnrollmentOutliers(records);
+      const bySchool = new Map<string, string>();
+      for (const o of out) bySchool.set(`${o.schoolCode}/${o.grade}`, `${o.schoolCode} (${o.district}) Class ${o.grade}: ${o.enrollment} vs median ${o.median}`);
+      return {
+        id: "enrollment-outliers",
+        label: `No class enrollment above ${ENROLLMENT_OUTLIER_FACTOR}× the program median for that class`,
+        passed: out.length === 0,
+        detail: out.length
+          ? `${out.length} school-month rows (${bySchool.size} school-classes) exceed the limit: ${[...bySchool.values()].join("; ")}. Kept as reported (they reconcile with the supplied derived fields) but flagged wherever they affect a metric, with the attendance rate excluding them shown alongside.`
+          : "No outliers.",
+      };
+    })(),
   ];
 }

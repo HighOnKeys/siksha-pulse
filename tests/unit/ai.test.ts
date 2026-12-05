@@ -103,7 +103,7 @@ describe("guardrail rejections", () => {
     expect(validateNarrative(withText("evidence_refs", "Real news coverage confirms the progress.", ["E-NEWS_AA_01"]), ctx).ok).toBe(false);
   });
   it("rejects figures with no citation", () => {
-    expect(validateNarrative(withText("outcomes", "Completion was 93.5%.", []), ctx).issues.join()).toMatch(/without citing/);
+    expect(validateNarrative(withText("outcomes", "Completion was 93.5%.", []), ctx).issues.join()).toMatch(/must cite at least one fact/);
   });
 });
 
@@ -148,7 +148,9 @@ describe("generateNarrative orchestration", () => {
   it("falls back when the provider throws", async () => {
     const r = await generateNarrative(spec, mockProvider(new Error("network down")), { useAI: true });
     expect(r.meta.mode).toBe("deterministic");
-    expect(r.meta.fallbackReason).toMatch(/network down/);
+    // Raw provider error text is logged server-side, never returned to the client.
+    expect(r.meta.fallbackReason).toMatch(/provider request failed/);
+    expect(r.meta.fallbackReason).not.toMatch(/network down/);
   });
 
   it("does not call the provider when AI is not requested", async () => {

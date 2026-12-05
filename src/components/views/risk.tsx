@@ -10,7 +10,7 @@ import { NativeSelect } from "@/components/kit/native-select";
 import { RiskPanel } from "./program";
 import { PpChange } from "./shared";
 import { useApi } from "@/lib/client/use-api";
-import { useFilters } from "@/lib/client/use-filters";
+import { useCanonicalFilters, useFilters } from "@/lib/client/use-filters";
 import { FOLLOW_UPS, INDICATORS, RISK_BANDS, RISK_THRESHOLDS, SMALL_SAMPLE_SCHOOLS } from "@/lib/config/risk";
 import { fmtPct, fmtPp } from "@/lib/format";
 import type { GeoRow, ProgramView } from "@/lib/services/program";
@@ -25,10 +25,15 @@ const priorityColumns: Column<GeoRow>[] = [
   { key: "why", header: "Explanation & follow-up", cell: (r) => <div className="max-w-xl text-xs leading-relaxed"><p>{r.explanation}</p>{r.followUps[0] ? <p className="mt-1 text-muted-foreground">→ {r.followUps[0]}</p> : null}</div>, sortable: false },
 ];
 
+const RISK_KEYS = ["month", "district", "grade", "subject"] as const;
+const RISK_URL_KEYS = ["month", "district", "block", "grade", "subject"] as const;
+
 export function RiskViewClient() {
-  const { query } = useFilters();
+  const { query } = useFilters(RISK_KEYS);
   const { data, error, loading, reload } = useApi<ProgramView>(`/api/program?${query}`);
   const view = data;
+  // Block is not a Risk-page filter: canonicalisation removes a stray ?block= from the URL.
+  useCanonicalFilters(loading || error || !view ? undefined : { ...view.filters, block: undefined }, RISK_URL_KEYS);
   const [level, setLevel] = useState<"district" | "block">("district");
   const [statusFilter, setStatusFilter] = useState("");
   const [moverIndicator, setMoverIndicator] = useState<IndicatorKey>("attendance");
@@ -47,7 +52,8 @@ export function RiskViewClient() {
     return { up: sorted.slice(0, 5).map((d) => ({ d, v: d[key] as number })), down: sorted.slice(-5).reverse().map((d) => ({ d, v: d[key] as number })) };
   }, [view, moverIndicator]);
 
-  if (error && !view) return <ErrorState message={error} onRetry={reload} />;
+  // Never show the previous scope's data under a new filter selection.
+  if (error) return <ErrorState message={error} onRetry={reload} />;
   if (!view) return <PageSkeleton />;
 
   return (

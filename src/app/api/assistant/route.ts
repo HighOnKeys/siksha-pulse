@@ -1,3 +1,6 @@
+/** Upper bound for the LLM path; the narrative service falls back well before this (AI_TIMEOUT_MS budget). */
+export const maxDuration = 60;
+
 import { getDataset } from "@/lib/data/store";
 import { answerQuestion } from "@/lib/assistant/router";
 import { generateNarrative } from "@/lib/ai/narrative";

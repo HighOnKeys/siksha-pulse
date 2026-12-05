@@ -1,5 +1,5 @@
 import type { FinanceRow, GrantDataset } from "@/lib/data/grants-ingest";
-import { computeMetrics, filterRecords } from "@/lib/metrics/aggregate";
+import { computeMetrics, enrollmentMedians, filterRecords, findEnrollmentOutliers } from "@/lib/metrics/aggregate";
 import { assessMetrics } from "@/lib/metrics/risk";
 import { fmtInt, fmtPct, safeDiv } from "@/lib/format";
 import type {
@@ -10,7 +10,6 @@ import type {
   MonthKey,
   ProgramMetrics,
   ReconciliationRow,
-  RiskAssessment,
   SchoolRecord,
 } from "@/lib/types";
 
@@ -98,10 +97,20 @@ export function recomputeGrantPerformance(
   records: SchoolRecord[],
   coveredDistricts: string[],
   month: MonthKey,
-): { metrics: ProgramMetrics; risk: RiskAssessment; recordCount: number } {
+) {
   const recs = filterRecords(records, { month }).filter((r) => coveredDistricts.includes(r.district));
   const metrics = computeMetrics(recs, month);
-  return { metrics, risk: assessMetrics(metrics), recordCount: recs.length };
+  const outliers = findEnrollmentOutliers(recs, enrollmentMedians(records));
+  const codes = new Set(outliers.map((o) => o.schoolCode));
+  const excl = outliers.length ? computeMetrics(recs.filter((r) => !codes.has(r.schoolCode)), month) : null;
+  return {
+    metrics,
+    risk: assessMetrics(metrics),
+    recordCount: recs.length,
+    outliers,
+    attendanceExcludingOutliers: excl ? excl.attendance : null,
+    statusExcludingOutliers: excl ? assessMetrics(excl).overallStatus : null,
+  };
 }
 
 export function reconcilePerformance(p: GrantPerformance, m: ProgramMetrics): ReconciliationRow[] {
