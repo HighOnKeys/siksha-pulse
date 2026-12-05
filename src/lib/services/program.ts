@@ -440,8 +440,9 @@ export function buildReviewSummary(ds: DatasetLike, f: ProgramFilters) {
       )
     : [`${monthLabel(f.month)} is the first reporting month; no prior month to compare.`];
   const gaps = riskInd.filter((i) => i.status !== "On Track").map((i) => i.explanation);
-  const critDistricts = view.districts.filter((d) => d.status === "Critical" || d.status === "At Risk").slice(0, 6);
-  const critBlocks = view.blocks.filter((b) => b.status === "Critical").slice(0, 8);
+  // Full lists, ranked by priority. The UI and narrative show the top entries and state the total — nothing is silently dropped.
+  const critDistricts = view.districts.filter((d) => d.status === "Critical" || d.status === "At Risk");
+  const critBlocks = view.blocks.filter((b) => b.status === "Critical");
   const priorityIndicators = [...riskInd].sort((a, b) => (b.gapToTarget ?? 0) - (a.gapToTarget ?? 0)).filter((i) => (i.gapToTarget ?? 0) > 0);
   const discussion = [
     priorityIndicators[0] ? `What is driving ${priorityIndicators[0].label.toLowerCase()} at ${fmtPct(priorityIndicators[0].value)}, and which blocks should be prioritised for support?` : null,

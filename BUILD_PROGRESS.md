@@ -9,7 +9,7 @@ Last updated: 2026-12-05. All data is synthetic assessment data.
 | 1. Inspect: data audit of all 6 CSVs + 9 images | Done | Seed script output; `/data` page; findings in README §8 |
 | 2. Architect: types, formulas, service layer | Done | `src/lib/types.ts`, README §6, §9–§13 |
 | 3. Core: ingestion, metrics, risk engine, grants | Done | 131 unit tests |
-| 4. Product: 7 pages (Overview, Program, Risk, Review, Grants, Assistant, Data) | Done | Browser check of every page; 10 Playwright tests |
+| 4. Product: 7 pages (Overview, Program, Risk, Review, Grants, Assistant, Data) | Done | Browser check of every page; 21 Playwright tests |
 | 5. AI: facts → LLM → Zod → guardrails → retry → fallback | Done (tested with a mock provider) | `tests/unit/ai.test.ts` |
 | 6. Test: lint, typecheck, unit, e2e, production build | Done | See below |
 | 7. Refine: responsive layout, accessibility, print, empty and error states | Done | Mobile 375 px check (no overflow); status shown with icon and label |
@@ -34,7 +34,7 @@ Last updated: 2026-12-05. All data is synthetic assessment data.
 - [x] Report claims cite source fact IDs, with a source panel.
 - [x] AI can be disabled (`AI_PROVIDER=none` or no key) without breaking anything.
 - [x] Deterministic fallback works.
-- [x] Essential tests pass: 131 unit and 10 e2e, after the audit.
+- [x] Essential tests pass: 131 unit and 21 e2e (10 audit + 11 AI-disabled).
 - [x] Production build succeeds.
 - [x] README complete.
 - [x] No inert buttons. Every control has an action or is disabled.
@@ -46,11 +46,43 @@ Last updated: 2026-12-05. All data is synthetic assessment data.
 npm run lint                     → 0 problems
 npm run typecheck                → 0 errors (from a freshly generated seed)
 npm test                         → 8 files, 131 tests passed   (was 99 before the audit)
-npm run test:e2e                 → 10 passed                    (was 6)
+npm run test:e2e                 → 21 passed                    (was 6; 11 added by the AI-disabled verification)
 npx playwright test --repeat-each=5 → 50/50 passed (no flakiness)
 Python oracle (independent)      → 96 filter combinations, 0 discrepancies; 9 grant-months finance, 0 discrepancies
 npm run build                    → compiled; 19 routes; no errors or warnings
 npx next start (smoke)           → all 7 pages + 3 APIs 200; deterministic report validated (36 facts)
+```
+
+## AI-disabled verification (2026-12-05)
+
+No `.env` file; `ANTHROPIC_API_KEY` and `GEMINI_API_KEY` unset. Two production builds were run: `AI_PROVIDER=none` on :3100 and the default `auto` mode with no keys on :3101. Both report `/api/ai/status` → `enabled: false, provider: none`, and the header shows "AI off".
+
+| Area | How it was verified | Result |
+|---|---|---|
+| Dashboard | e2e: all 7 KPIs for July, August and September against oracle values | Pass |
+| Filters | e2e: single (grade, subject), combined (month + district + grade + subject; month + district + block), reset keeps the month. Oracle: 96 combinations via the API on both servers | Pass, 0/96 discrepancies |
+| Metrics | Python oracle recomputed from the raw CSVs (KPIs, deltas, trend, district/block/school rows) | 0 discrepancies |
+| Risk engine | Oracle 2: risk statuses, gap scores, priority ordering. e2e: thresholds shown, priority table at district and block level, CSV | Pass |
+| District/block comparison | e2e: search, drill-down district → blocks → schools, CSV row counts (38 districts + header) | Pass |
+| Monthly review | e2e: all 9 sections, full at-risk district list, Copy/JSON/actions CSV/Print, "Generate narrative" with "Use AI" ticked → "Deterministic narrative · no LLM" | Pass after fix below |
+| Grant finance | e2e: approved / cumulative / rate for all 3 grants; oracle 2 grant performance | Pass |
+| Grant reports | API: deterministic report for all 9 grant-months with `useAI: true` — 10 sections, guardrails passed, every paragraph cites a fact. e2e: UI generation, fact table, Copy, Markdown, JSON, Print/PDF | Pass |
+| Evidence assets | All 9 assets return HTTP 200 with an image content type; every card's image decodes (`naturalWidth > 0`) and carries the synthetic label | Pass |
+| Exports | Playwright download events for every CSV/JSON/Markdown button; clipboard read for Copy; stubbed `window.print` for Print | Pass |
+| Assistant / data page | e2e: answer with the AI toggle on is "Retrieved from structured data · no LLM"; CSV validator upload | Pass |
+
+Failure found and fixed:
+
+| # | Area | Problem | Fix | Verification |
+|---|---|---|---|---|
+| 18 | Review summary | The "critical / at-risk districts" and "Critical blocks" lists were silently cut to 6 and 8 entries. In September 17 districts are At Risk or Critical and 44 blocks are Critical, so 11 districts and 36 blocks were dropped from the summary, its JSON export and the deterministic narrative without any indication. | The service returns the full ranked lists. The page shows the top entries with "Showing the N highest-priority of M" and a "Show all" toggle. The copied Markdown and JSON contain every entry. The narrative states the total (fact DN/BN) and names the top 8 / 6. | Oracle 2: 0 discrepancies. e2e asserts 17 districts in the toggle, Markdown and JSON. Guardrail self-check still passes. |
+
+Suite: `tests/e2e/ai-disabled.spec.ts` (11 tests). Run it against a keyless server:
+
+```
+env -u ANTHROPIC_API_KEY -u GEMINI_API_KEY AI_PROVIDER=none npx next start -p 3100
+E2E_PORT=3100 npx playwright test tests/e2e/ai-disabled.spec.ts   → 11 passed
+E2E_PORT=3101 npx playwright test                                   → 21 passed (auto mode, no keys)
 ```
 
 ## Independent audit (2026-12-05)

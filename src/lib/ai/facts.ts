@@ -248,10 +248,17 @@ export function buildReviewSpec(summary: ReviewSummary): NarrativeSpec {
         b.add({ id: `C${i + 1}`, category: "comparison", label: `${k} change vs ${monthLabel(view.previousMonth!, true)}`, value: c[k].absoluteChange, display: `${fmtPct(c[k].previous)} → ${fmtPct(c[k].current)} (${fmtPp(c[k].absoluteChange, 1, true)}; relative ${c[k].relativeChange === null ? "n/a" : `${c[k].relativeChange! > 0 ? "+" : ""}${c[k].relativeChange!.toFixed(1)}%`})`, source: PBL_SRC, calculation: "Current rate − previous rate (pp); relative = change ÷ previous" }),
       )
     : [];
-  const dIds = sections.criticalDistricts.map((d, i) =>
+  const D_SHOWN = 8, B_SHOWN = 6;
+  const DN = sections.criticalDistricts.length
+    ? b.add({ id: "DN", category: "risk", label: "Districts At Risk or Critical", value: sections.criticalDistricts.length, display: `${sections.criticalDistricts.length} district(s) At Risk or Critical${sections.criticalDistricts.length > D_SHOWN ? `; the ${D_SHOWN} highest-priority are listed` : ""}`, source: "Risk engine", calculation: "Count of districts whose worst indicator is At Risk or Critical, ranked by priority, gap score, school count" })
+    : null;
+  const BN = sections.criticalBlocks.length
+    ? b.add({ id: "BN", category: "risk", label: "Critical blocks", value: sections.criticalBlocks.length, display: `${sections.criticalBlocks.length} Critical block(s)${sections.criticalBlocks.length > B_SHOWN ? `; the ${B_SHOWN} highest-priority are listed` : ""}`, source: "Risk engine", calculation: "Count of blocks whose worst indicator is Critical, ranked by gap score then school count" })
+    : null;
+  const dIds = sections.criticalDistricts.slice(0, D_SHOWN).map((d, i) =>
     b.add({ id: `D${i + 1}`, category: "risk", label: d.name, value: d.status, display: `${d.name}: ${d.status} (${d.priority}), ${d.schools} schools — participation ${fmtPct(d.participation)}, evidence ${fmtPct(d.evidence)}, attendance ${fmtPct(d.attendance)}`, source: "Risk engine", calculation: d.explanation }),
   );
-  const bIds = sections.criticalBlocks.slice(0, 6).map((x, i) =>
+  const bIds = sections.criticalBlocks.slice(0, B_SHOWN).map((x, i) =>
     b.add({ id: `B${i + 1}`, category: "risk", label: x.name, value: x.status, display: `${x.district} › ${shortBlock(x.name)}: ${x.status}, ${x.schools} schools — attendance ${fmtPct(x.attendance)}, participation ${fmtPct(x.participation)}`, source: "Risk engine", calculation: x.explanation }),
   );
   const aIds = sections.actions.map((a, i) =>
@@ -277,8 +284,8 @@ export function buildReviewSpec(summary: ReviewSummary): NarrativeSpec {
       key: "critical_geographies",
       heading: "Critical and at-risk geographies",
       paragraphs: [
-        dIds.length ? { text: `Districts needing attention: ${dIds.map(f).join("; ")}.`, factIds: dIds } : { text: "No district is At Risk or Critical in this scope.", factIds: [T, O7] },
-        ...(bIds.length ? [{ text: `Critical blocks: ${bIds.map(f).join("; ")}.`, factIds: bIds }] : []),
+        dIds.length && DN ? { text: `${f(DN)}: ${dIds.map(f).join("; ")}.`, factIds: [DN, ...dIds] } : { text: "No district is At Risk or Critical in this scope.", factIds: [T, O7] },
+        ...(bIds.length && BN ? [{ text: `${f(BN)}: ${bIds.map(f).join("; ")}.`, factIds: [BN, ...bIds] }] : []),
       ],
     },
     {

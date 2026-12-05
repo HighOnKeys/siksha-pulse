@@ -51,11 +51,17 @@ function List({ items, testId }: { items: string[]; testId?: string }) {
   );
 }
 
-function GeoMini({ rows, empty }: { rows: GeoRow[]; empty: string }) {
+function GeoMini({ rows, empty, limit, noun, testId }: { rows: GeoRow[]; empty: string; limit: number; noun: string; testId?: string }) {
+  const [all, setAll] = useState(false);
   if (!rows.length) return <p className="text-sm text-muted-foreground">{empty}</p>;
+  const shown = all ? rows : rows.slice(0, limit);
   return (
+    <div data-testid={testId}>
+      <p className="mb-2 text-xs text-muted-foreground" data-testid={testId ? `${testId}-count` : undefined}>
+        {rows.length > limit && !all ? `Showing the ${limit} highest-priority of ${rows.length} ${noun}` : `All ${rows.length} ${noun}`}, ranked by priority, gap score and size.
+      </p>
     <ul className="divide-y text-sm">
-      {rows.map((r) => (
+      {shown.map((r) => (
         <li key={r.key} className="py-2 first:pt-0 last:pb-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{r.level === "block" ? `${r.district} › ${r.shortName}` : r.name}</span>
@@ -67,12 +73,18 @@ function GeoMini({ rows, empty }: { rows: GeoRow[]; empty: string }) {
         </li>
       ))}
     </ul>
+      {rows.length > limit ? (
+        <Button size="sm" variant="ghost" className="mt-2" onClick={() => setAll((v) => !v)} data-testid={testId ? `${testId}-toggle` : undefined}>
+          {all ? "Show fewer" : `Show all ${rows.length}`}
+        </Button>
+      ) : null}
+    </div>
   );
 }
 
 function summaryMarkdown(d: ReviewResponse): string {
   const s = d.sections;
-  const out = [`# Monthly program review — ${d.scopeLabel}`, "", "_Synthetic assessment data. Prepared from deterministic program metrics._", "", "## 1. Executive overview", s.overview, "", "## 2. Key achievements", ...s.achievements.map((x) => `- ${x}`), "", "## 3. Month-over-month changes", ...s.changes.map((x) => `- ${x}`), "", "## 4. Major gaps", ...s.gaps.map((x) => `- ${x}`), "", "## 5. Critical / at-risk districts", ...(s.criticalDistricts.length ? s.criticalDistricts.map((r) => `- ${r.name} — ${r.status} (${r.priority}): ${r.explanation}`) : ["- None"]), "", "## 6. Critical blocks", ...(s.criticalBlocks.length ? s.criticalBlocks.map((r) => `- ${r.district} › ${r.shortName} — ${r.status}: ${r.explanation}`) : ["- None"]), "", "## 7. Priority indicators", ...s.priorityIndicators.map((i) => `- ${i.label}: ${fmtPct(i.value)} (${i.status}, ${fmtPp(i.gapToTarget)} below target)`), "", "## 8. Discussion points for leadership", ...s.discussion.map((x) => `- ${x}`), "", "## 9. Suggested next actions (proposed — owners, due dates and statuses are application-generated, not commitments)", "| ID | Action | Target | Metric | Priority | Owner* | Due* | Status* |", "|---|---|---|---|---|---|---|---|", ...s.actions.map((a) => `| ${a.id} | ${a.title} | ${a.target} | ${a.supportingMetric} | ${a.priority} | ${a.proposedOwner} | ${a.proposedDueDate} | ${a.proposedStatus} |`)];
+  const out = [`# Monthly program review — ${d.scopeLabel}`, "", "_Synthetic assessment data. Prepared from deterministic program metrics._", "", "## 1. Executive overview", s.overview, "", "## 2. Key achievements", ...s.achievements.map((x) => `- ${x}`), "", "## 3. Month-over-month changes", ...s.changes.map((x) => `- ${x}`), "", "## 4. Major gaps", ...s.gaps.map((x) => `- ${x}`), "", `## 5. Critical / at-risk districts (${s.criticalDistricts.length}, ranked by priority)`, ...(s.criticalDistricts.length ? s.criticalDistricts.map((r) => `- ${r.name} — ${r.status} (${r.priority}): ${r.explanation}`) : ["- None"]), "", `## 6. Critical blocks (${s.criticalBlocks.length}, ranked by priority)`, ...(s.criticalBlocks.length ? s.criticalBlocks.map((r) => `- ${r.district} › ${r.shortName} — ${r.status}: ${r.explanation}`) : ["- None"]), "", "## 7. Priority indicators", ...s.priorityIndicators.map((i) => `- ${i.label}: ${fmtPct(i.value)} (${i.status}, ${fmtPp(i.gapToTarget)} below target)`), "", "## 8. Discussion points for leadership", ...s.discussion.map((x) => `- ${x}`), "", "## 9. Suggested next actions (proposed — owners, due dates and statuses are application-generated, not commitments)", "| ID | Action | Target | Metric | Priority | Owner* | Due* | Status* |", "|---|---|---|---|---|---|---|---|", ...s.actions.map((a) => `| ${a.id} | ${a.title} | ${a.target} | ${a.supportingMetric} | ${a.priority} | ${a.proposedOwner} | ${a.proposedDueDate} | ${a.proposedStatus} |`)];
   return out.join("\n");
 }
 
@@ -159,8 +171,8 @@ export function ReviewViewClient() {
           </Section>
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
-          <Section title="5 · Critical and at-risk districts"><GeoMini rows={s.criticalDistricts} empty="No district is At Risk or Critical in this scope." /></Section>
-          <Section title="6 · Critical blocks"><GeoMini rows={s.criticalBlocks} empty="No block is Critical in this scope." /></Section>
+          <Section title="5 · Critical and at-risk districts"><GeoMini rows={s.criticalDistricts} limit={6} noun="districts" testId="review-districts" empty="No district is At Risk or Critical in this scope." /></Section>
+          <Section title="6 · Critical blocks"><GeoMini rows={s.criticalBlocks} limit={8} noun="Critical blocks" testId="review-blocks" empty="No block is Critical in this scope." /></Section>
         </div>
         <Section title="8 · Discussion points for leadership"><List items={s.discussion} testId="discussion-points" /></Section>
         <Section

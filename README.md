@@ -122,7 +122,7 @@ src/lib/grants/           finance, performance recomputation, reconciliation, ev
 src/lib/services/         program view, review summary, recommended actions, HTTP helpers
 src/lib/ai/               fact builders, prompts, guardrails, providers, narrative pipeline
 src/lib/assistant/        intent router and retrieval answers
-tests/unit/               Vitest (131 tests)      tests/e2e/   Playwright (10 tests)
+tests/unit/               Vitest (131 tests)      tests/e2e/   Playwright (21 tests)
 docs/screenshots/         README images
 ```
 
@@ -356,7 +356,7 @@ npm run typecheck && npm run lint
   - assistant routing and declining out-of-scope questions
   - `audit-regressions.test.ts`: one test for each defect found in the independent audit. It covers every guardrail bypass, scoped school rows, enrollment outliers, the hanging-provider deadline, CSV formula escaping and filter normalisation.
   - `deterministic-selfcheck.test.ts`: every deterministic grant and review narrative passes the guardrails.
-- **End-to-end tests (Playwright, 10 tests, AI disabled):**
+- **End-to-end tests (Playwright, 21 tests, AI disabled):**
   - overview KPIs
   - program filter and drill-down
   - grant report generation with synthetic labels
@@ -367,6 +367,7 @@ npm run typecheck && npm run lint
   - a `?block=`-only shared link
   - a failed refetch shows an error, not stale data
   - upload size and type limits
+  - `ai-disabled.spec.ts` (11 tests): a full product walk-through with no AI credentials — KPIs for each month, single and combined filters, risk page, district/block drill-down, the review summary and its exports, finance for all three grants, deterministic reports for all 9 grant-months, every evidence image, every export button, the assistant and the CSV validator. Expected values come from an independent recomputation of the raw CSVs.
   - The first run needs `npx playwright install chromium`.
 - **Independent cross-check:** during the audit, a separate Python script recomputed the metrics from the raw CSVs for 96 filter combinations. It covered KPIs, the previous-month comparison, the trend, the district and block tables and school rows, and matched the API exactly. The finance aggregation was checked the same way for all 9 grant-months.
 
