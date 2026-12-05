@@ -17,14 +17,18 @@ export function KpiRow({ view }: { view: ProgramView }) {
   const scoped = m.scope.grades.length < 3 || m.scope.subjects.length < 2;
   const pm = view.previousMonth;
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7" data-testid="kpi-row">
-      <KpiCard testId="kpi-total-schools" label="Total schools" value={fmtInt(m.totalSchools)} sub="Responding schools in scope" definition="Distinct synthetic school codes with a response for the month in the selected geography." />
-      <KpiCard testId="kpi-participating" label="Participating schools" value={fmtInt(m.participatingSchools)} sub={`${fmtInt(m.totalSchools - m.participatingSchools)} did not conduct PBL`} change={c.participatingSchools} previousMonth={pm} definition="Schools answering Yes to “Was the PBL project conducted in your school this month?”" />
-      <KpiCard testId="kpi-participation" label="Participation rate" value={fmtPct(m.participation.value)} status={ind.participation.status} sub={`${fmtInt(m.participation.numerator)} ÷ ${fmtInt(m.participation.denominator)}`} change={c.participation} previousMonth={pm} definition={`${INDICATORS.participation.numerator} ÷ ${INDICATORS.participation.denominator}. School-level indicator — not scoped by grade/subject filters.`} />
-      <KpiCard testId="kpi-evidence" label="Evidence submission" value={fmtPct(m.evidence.value)} status={ind.evidence.status} sub={`${fmtInt(m.evidence.numerator)} ÷ ${fmtInt(m.evidence.denominator)} conducting`} change={c.evidence} previousMonth={pm} definition={`${INDICATORS.evidence.numerator} ÷ ${INDICATORS.evidence.denominator}. School-level indicator — not scoped by grade/subject filters.`} />
-      <KpiCard testId="kpi-enrollment" label={scoped ? "Enrollment (in scope)" : "Total enrollment"} value={fmtInt(m.totalEnrollment)} sub={scoped ? `Classes ${m.scope.grades.join(", ")}` : "Classes 6–8, all sections"} definition="Σ class enrollment for the grades in scope (includes schools that did not conduct PBL)." />
-      <KpiCard testId="kpi-attendance-total" label={scoped ? "Attendance (in scope)" : "Total attendance"} value={fmtInt(m.totalAttendance)} sub={`${m.scope.subjects.map((s) => (s === "math" ? "Math" : "Science")).join(" + ")} sessions`} change={c.totalAttendance} previousMonth={pm} definition="Σ average attendance across the PBL sessions in scope (each grade × subject session)." />
-      <KpiCard testId="kpi-attendance" label="Attendance rate" value={fmtPct(m.attendance.value)} status={ind.attendance.status} sub={`of ${fmtInt(m.attendanceSeatSessions)} seat-sessions`} change={c.attendance} previousMonth={pm} definition={`${INDICATORS.attendance.numerator} ÷ ${INDICATORS.attendance.denominator}. Unfiltered this equals total attendance ÷ (2 × total enrollment). Among PBL-conducting schools only: ${fmtPct(m.attendanceAmongConducting.value)}.`} />
+    <div className="space-y-3" data-testid="kpi-row">
+      <div role="group" aria-label="Implementation indicators against the 75% target" className="grid gap-3 md:grid-cols-3">
+        <KpiCard emphasis testId="kpi-participation" label="Participation rate" value={fmtPct(m.participation.value)} meter={m.participation.value} status={ind.participation.status} sub={`${fmtInt(m.participation.numerator)} of ${fmtInt(m.participation.denominator)} schools conducted PBL`} change={c.participation} previousMonth={pm} definition={`${INDICATORS.participation.numerator} ÷ ${INDICATORS.participation.denominator}. School-level indicator — not scoped by grade/subject filters.`} />
+        <KpiCard emphasis testId="kpi-evidence" label="Evidence submission" value={fmtPct(m.evidence.value)} meter={m.evidence.value} status={ind.evidence.status} sub={`${fmtInt(m.evidence.numerator)} of ${fmtInt(m.evidence.denominator)} conducting schools submitted`} change={c.evidence} previousMonth={pm} definition={`${INDICATORS.evidence.numerator} ÷ ${INDICATORS.evidence.denominator}. School-level indicator — not scoped by grade/subject filters.`} />
+        <KpiCard emphasis testId="kpi-attendance" label="Attendance rate" value={fmtPct(m.attendance.value)} meter={m.attendance.value} status={ind.attendance.status} sub={`${fmtInt(m.totalAttendance)} of ${fmtInt(m.attendanceSeatSessions)} enrolled seat-sessions`} change={c.attendance} previousMonth={pm} definition={`${INDICATORS.attendance.numerator} ÷ ${INDICATORS.attendance.denominator}. Unfiltered this equals total attendance ÷ (2 × total enrollment). Among PBL-conducting schools only: ${fmtPct(m.attendanceAmongConducting.value)}.`} />
+      </div>
+      <div role="group" aria-label="Coverage and volume" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <KpiCard testId="kpi-total-schools" label="Total schools" value={fmtInt(m.totalSchools)} sub="Responding schools in scope" definition="Distinct synthetic school codes with a response for the month in the selected geography." />
+        <KpiCard testId="kpi-participating" label="Participating schools" value={fmtInt(m.participatingSchools)} sub={`${fmtInt(m.totalSchools - m.participatingSchools)} did not conduct PBL`} change={c.participatingSchools} previousMonth={pm} definition="Schools answering Yes to “Was the PBL project conducted in your school this month?”" />
+        <KpiCard testId="kpi-enrollment" label={scoped ? "Enrollment (in scope)" : "Total enrollment"} value={fmtInt(m.totalEnrollment)} sub={scoped ? `Classes ${m.scope.grades.join(", ")}` : "Classes 6–8, all sections"} definition="Σ class enrollment for the grades in scope (includes schools that did not conduct PBL)." />
+        <KpiCard testId="kpi-attendance-total" label={scoped ? "Attendance (in scope)" : "Total attendance"} value={fmtInt(m.totalAttendance)} sub={`${m.scope.subjects.map((s) => (s === "math" ? "Math" : "Science")).join(" + ")} sessions`} change={c.totalAttendance} previousMonth={pm} definition="Σ average attendance across the PBL sessions in scope (each grade × subject session)." />
+      </div>
     </div>
   );
 }
@@ -55,7 +59,7 @@ export function InsightList({ insights, limit }: { insights: ProgramInsight[]; l
 
 export function PpChange({ v }: { v: number | null }) {
   if (v === null) return <span className="text-muted-foreground">—</span>;
-  return <span className={cn("tabular", v > 0.05 ? "text-[#0b6b1c]" : v < -0.05 ? "text-[#a11d1e]" : "text-muted-foreground")}>{fmtPp(v, 1, true)}</span>;
+  return <span className={cn("whitespace-nowrap tabular", v > 0.05 ? "text-[#0b6b1c]" : v < -0.05 ? "text-[#a11d1e]" : "text-muted-foreground")}>{fmtPp(v, 1, true)}</span>;
 }
 
 export function CompactGeoList({ rows, hrefFor, metric = "gap" }: { rows: GeoRow[]; hrefFor?: (r: GeoRow) => string; metric?: "gap" | "attendance" }) {

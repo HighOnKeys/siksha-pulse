@@ -1,6 +1,7 @@
 import { AlertOctagon, AlertTriangle, CheckCircle2, CircleDashed, Clock3 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { PriorityLevel, RiskStatusOrNoData } from "@/lib/types";
+import { SMALL_SAMPLE_SCHOOLS } from "@/lib/config/risk";
 
 const STATUS_STYLE: Record<RiskStatusOrNoData, { cls: string; dot: string; Icon: typeof CheckCircle2 }> = {
   "On Track": { cls: "bg-[#e7f6ea] text-[#0b6b1c] ring-[#b8e3c0]", dot: "var(--status-good)", Icon: CheckCircle2 },
@@ -45,6 +46,17 @@ export function SyntheticBadge({ className }: { className?: string }) {
   return (
     <span className={cn("inline-flex items-center rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-inset ring-amber-200", className)}>
       Synthetic data
+    </span>
+  );
+}
+
+export function SmallSampleTag() {
+  return (
+    <span
+      className="rounded bg-amber-50 px-1 py-px text-[10px] font-medium text-amber-800 ring-1 ring-amber-200 ring-inset"
+      title={`Small sample: fewer than ${SMALL_SAMPLE_SCHOOLS} schools — rates can swing sharply between months`}
+    >
+      Small sample
     </span>
   );
 }

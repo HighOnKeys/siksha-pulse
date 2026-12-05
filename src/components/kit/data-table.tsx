@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Download, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Download, SearchX, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -114,14 +114,21 @@ export function DataTable<T>({
                 }}
                 placeholder={searchPlaceholder}
                 aria-label={searchPlaceholder}
-                className="h-8 pl-8 text-sm"
+                className="h-8 pr-8 pl-8 text-sm"
               />
+              {q ? (
+                <button type="button" aria-label="Clear search" onClick={() => { setQ(""); setPage(0); }} className="absolute top-1/2 right-1.5 flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground">
+                  <X className="size-3.5" />
+                </button>
+              ) : null}
             </div>
           ) : (
             <span />
           )}
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="tabular">{filtered.length.toLocaleString("en-IN")} rows</span>
+            <span className="tabular" aria-live="polite">
+              {q && filtered.length !== rows.length ? `${filtered.length.toLocaleString("en-IN")} of ${rows.length.toLocaleString("en-IN")} rows` : `${filtered.length.toLocaleString("en-IN")} rows`}
+            </span>
             {exportName ? (
               <Button variant="outline" size="sm" onClick={() => downloadText(`${exportName}.csv`, toCsv(filtered, columns), "text/csv")}>
                 <Download className="size-3.5" /> CSV
@@ -130,10 +137,10 @@ export function DataTable<T>({
           </div>
         </div>
       )}
-      <div className="overflow-x-auto rounded-md border">
+      <div className="overflow-x-auto rounded-lg border">
         <table className="w-full min-w-[640px] border-collapse text-sm">
           {caption ? <caption className="sr-only">{caption}</caption> : null}
-          <thead className="bg-muted/60 text-xs text-muted-foreground">
+          <thead className="border-b bg-[var(--surface-subtle)] text-xs text-muted-foreground">
             <tr>
               {columns.map((c) => {
                 const active = sort?.key === c.key;
@@ -143,10 +150,10 @@ export function DataTable<T>({
                     key={c.key}
                     scope="col"
                     aria-sort={active ? (sort!.dir === "asc" ? "ascending" : "descending") : undefined}
-                    className={cn("px-3 py-2 font-medium whitespace-nowrap", c.align === "right" ? "text-right" : c.align === "center" ? "text-center" : "text-left", c.className)}
+                    className={cn("h-9 px-3 font-medium whitespace-nowrap", c.align === "right" ? "text-right" : c.align === "center" ? "text-center" : "text-left", c.className)}
                   >
                     {sortable ? (
-                      <button type="button" onClick={() => toggleSort(c.key)} className={cn("inline-flex items-center gap-1 hover:text-foreground", c.align === "right" && "flex-row-reverse")}>
+                      <button type="button" onClick={() => toggleSort(c.key)} className={cn("inline-flex items-center gap-1 uppercase hover:text-foreground", active && "text-foreground", c.align === "right" && "flex-row-reverse")}>
                         {c.header}
                         {active ? sort!.dir === "asc" ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" /> : <ArrowUpDown className="size-3 opacity-40" />}
                       </button>
@@ -161,8 +168,9 @@ export function DataTable<T>({
           <tbody>
             {visible.length === 0 ? (
               <tr>
-                <td colSpan={columns.length} className="px-3 py-8 text-center text-sm text-muted-foreground">
-                  {empty ?? "No rows match."}
+                <td colSpan={columns.length} className="px-3 py-10 text-center text-sm text-muted-foreground">
+                  <SearchX className="mx-auto mb-2 size-5 opacity-60" aria-hidden />
+                  {q ? <>No rows match “{q}”.</> : (empty ?? "No rows in this scope.")}
                 </td>
               </tr>
             ) : (
@@ -172,10 +180,10 @@ export function DataTable<T>({
                   onClick={onRowClick ? () => onRowClick(r) : undefined}
                   onKeyDown={onRowClick ? (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onRowClick(r)) : undefined}
                   tabIndex={onRowClick ? 0 : undefined}
-                  className={cn("border-t align-top", onRowClick && "cursor-pointer hover:bg-accent/50 focus-visible:bg-accent/60 focus-visible:outline-none", rowClassName?.(r))}
+                  className={cn("border-t align-top first:border-t-0", onRowClick && "cursor-pointer hover:bg-accent/50 focus-visible:bg-accent/60 focus-visible:outline-none", rowClassName?.(r))}
                 >
                   {columns.map((c) => (
-                    <td key={c.key} className={cn("px-3 py-2", c.align === "right" ? "text-right tabular" : c.align === "center" ? "text-center" : "", c.className)}>
+                    <td key={c.key} className={cn("px-3 py-2.5", c.align === "right" ? "text-right tabular" : c.align === "center" ? "text-center" : "", c.className)}>
                       {c.cell(r)}
                     </td>
                   ))}
@@ -186,16 +194,27 @@ export function DataTable<T>({
         </table>
       </div>
       {pages > 1 ? (
-        <div className="no-print flex items-center justify-end gap-2 text-xs text-muted-foreground">
+        <div className="no-print flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
           <span className="tabular">
-            Page {cur + 1} of {pages}
+            Showing {(cur * pageSize + 1).toLocaleString("en-IN")}–{Math.min(filtered.length, (cur + 1) * pageSize).toLocaleString("en-IN")} of {filtered.length.toLocaleString("en-IN")}
           </span>
-          <Button variant="outline" size="icon-sm" aria-label="Previous page" disabled={cur === 0} onClick={() => setPage(cur - 1)}>
-            <ChevronLeft className="size-4" />
-          </Button>
-          <Button variant="outline" size="icon-sm" aria-label="Next page" disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)}>
-            <ChevronRight className="size-4" />
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <Button variant="outline" size="icon-sm" aria-label="First page" disabled={cur === 0} onClick={() => setPage(0)}>
+              <ChevronsLeft className="size-4" />
+            </Button>
+            <Button variant="outline" size="icon-sm" aria-label="Previous page" disabled={cur === 0} onClick={() => setPage(cur - 1)}>
+              <ChevronLeft className="size-4" />
+            </Button>
+            <span className="px-1 tabular">
+              Page {cur + 1} of {pages}
+            </span>
+            <Button variant="outline" size="icon-sm" aria-label="Next page" disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)}>
+              <ChevronRight className="size-4" />
+            </Button>
+            <Button variant="outline" size="icon-sm" aria-label="Last page" disabled={cur >= pages - 1} onClick={() => setPage(pages - 1)}>
+              <ChevronsRight className="size-4" />
+            </Button>
+          </div>
         </div>
       ) : null}
     </div>

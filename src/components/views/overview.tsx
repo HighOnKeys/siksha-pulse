@@ -65,10 +65,10 @@ export function OverviewView() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Section className="lg:col-span-2" title="Implementation trend" description="Participation, evidence submission and attendance rates by month (weighted program totals).">
-          <RateTrendChart data={view.trend} />
+          <RateTrendChart data={view.trend} height={330} />
         </Section>
-        <Section title="Key insights" description="Deterministic, rule-based observations">
-          <InsightList insights={view.insights} limit={6} />
+        <Section title="Key insights" description="Deterministic, rule-based observations · full list on Program Intelligence">
+          <InsightList insights={view.insights} limit={5} />
         </Section>
       </div>
 

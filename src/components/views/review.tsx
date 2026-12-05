@@ -42,8 +42,9 @@ const actionColumns: Column<RecommendedAction>[] = [
 ];
 
 function List({ items, testId }: { items: string[]; testId?: string }) {
+  if (!items.length) return <p className="text-sm text-muted-foreground" data-testid={testId}>Nothing to report for this scope.</p>;
   return (
-    <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed marker:text-muted-foreground" data-testid={testId}>
+    <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed marker:text-muted-foreground/70" data-testid={testId}>
       {items.map((t, i) => (
         <li key={i}>{t}</li>
       ))}
@@ -147,7 +148,7 @@ export function ReviewViewClient() {
       <FilterBar months={d.options.months} districts={d.options.districts} blocks={[]} activeMonth={d.filters.month} show={["month", "district"]} />
       <div className="space-y-4" data-testid="review-summary">
         <Section title="1 · Executive overview" description={d.scopeLabel}>
-          <p className="text-sm leading-relaxed" data-testid="review-overview">{s.overview}</p>
+          <p className="max-w-4xl border-l-[3px] border-primary/70 pl-3 text-[15px] leading-relaxed text-foreground" data-testid="review-overview">{s.overview}</p>
         </Section>
         <div className="grid gap-4 lg:grid-cols-2">
           <Section title="2 · Key achievements"><List items={s.achievements} /></Section>

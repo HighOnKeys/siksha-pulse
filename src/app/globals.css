@@ -90,6 +90,10 @@
   --status-serious: #f18a59;
   --status-critical: #dc3c3d;
   --grid: #e8ecf1;
+  --axis: #5b6779;
+  --reference: #64748b;
+  --surface-subtle: #f9fafb;
+  --row-hover: #f3f6f9;
 }
 
 .dark {
@@ -132,9 +136,48 @@
   }
   body {
     @apply bg-background text-foreground;
+    font-feature-settings: "ss01", "cv11";
+    text-rendering: optimizeLegibility;
   }
   html {
     @apply font-sans;
+    scroll-padding-top: 8rem;
+  }
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--primary) 22%, transparent);
+  }
+  /* One table language across every module: quiet uppercase headers, tabular figures, row hover. */
+  th {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+  }
+  td {
+    font-variant-numeric: tabular-nums;
+  }
+  /* Default column spacing for hand-built tables; DataTable sets its own padding utilities. */
+  th, td {
+    padding-inline: 0.5rem;
+  }
+  th:first-child, td:first-child {
+    padding-left: 0;
+  }
+  th:last-child, td:last-child {
+    padding-right: 0;
+  }
+  tbody > tr {
+    transition: background-color 120ms ease;
+  }
+  tbody > tr:hover {
+    background-color: var(--row-hover);
+  }
+  :focus-visible {
+    outline-color: var(--ring);
   }
 }
 

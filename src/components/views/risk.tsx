@@ -5,7 +5,7 @@ import { PageHeader, Section, Notice } from "@/components/kit/section";
 import { ErrorState, InlineLoading, PageSkeleton } from "@/components/kit/states";
 import { FilterBar } from "@/components/kit/filter-bar";
 import { DataTable, type Column } from "@/components/kit/data-table";
-import { PriorityBadge, StatusBadge } from "@/components/kit/status";
+import { PriorityBadge, SmallSampleTag, StatusBadge } from "@/components/kit/status";
 import { NativeSelect } from "@/components/kit/native-select";
 import { RiskPanel } from "./program";
 import { PpChange } from "./shared";
@@ -18,7 +18,7 @@ import type { IndicatorKey, RiskStatus } from "@/lib/types";
 
 const priorityColumns: Column<GeoRow>[] = [
   { key: "priority", header: "Priority", cell: (r) => <PriorityBadge priority={r.priority} withLabel />, value: (r) => Number(r.priority.slice(1)) * 1000 - r.gapScore },
-  { key: "name", header: "Geography", cell: (r) => <div className="font-medium whitespace-nowrap">{r.level === "block" ? `${r.district} › ${r.shortName}` : r.name}{r.smallSample ? <span className="ml-1 text-[11px] font-normal text-amber-700">small sample</span> : null}</div>, value: (r) => r.name },
+  { key: "name", header: "Geography", cell: (r) => <div className="flex items-center gap-1.5 font-medium whitespace-nowrap">{r.level === "block" ? `${r.district} › ${r.shortName}` : r.name}{r.smallSample ? <SmallSampleTag /> : null}</div>, value: (r) => r.name },
   { key: "schools", header: "Schools", cell: (r) => r.schools, value: (r) => r.schools, align: "right" },
   { key: "status", header: "Status", cell: (r) => <StatusBadge status={r.status} />, value: (r) => r.status },
   { key: "gap", header: "Total gap", cell: (r) => fmtPp(r.gapScore), value: (r) => r.gapScore, align: "right" },

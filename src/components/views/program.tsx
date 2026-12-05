@@ -171,12 +171,14 @@ export function ProgramViewClient() {
         </div>
 
         <Tabs value={tab} onValueChange={(v) => setTab(String(v))}>
+          <div className="no-print -mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
           <TabsList className="no-print">
             <TabsTrigger value="districts">Districts ({view.districts.length})</TabsTrigger>
             <TabsTrigger value="blocks">Blocks ({blockRows.length})</TabsTrigger>
             <TabsTrigger value="grades">Grade &amp; subject</TabsTrigger>
             <TabsTrigger value="schools">Schools{view.schools.length ? ` (${view.schools.length})` : ""}</TabsTrigger>
           </TabsList>
+          </div>
 
           <TabsContent value="districts">
             <Section title="District performance" description="Ranked by priority, then total gap to target. Click a district to drill into its blocks.">
@@ -197,8 +199,8 @@ export function ProgramViewClient() {
           </TabsContent>
 
           <TabsContent value="blocks">
-            <div className="grid gap-4 xl:grid-cols-5">
-              <Section className="xl:col-span-3" title={f.district ? `Blocks in ${f.district}` : "All blocks"} description="Click a block to see its school records.">
+            <div className="grid gap-4 2xl:grid-cols-5">
+              <Section className="2xl:col-span-3" title={f.district ? `Blocks in ${f.district}` : "All blocks"} description="Click a block to see its school records.">
                 <DataTable
                   testId="block-table"
                   rows={blockRows}
@@ -212,7 +214,7 @@ export function ProgramViewClient() {
                   rowClassName={(r) => (r.name === f.block ? "bg-accent/60" : undefined)}
                 />
               </Section>
-              <Section className="xl:col-span-2" title="Block attendance comparison" description={f.district ? "Bar color = attendance status" : "Select a district to compare its blocks"}>
+              <Section className="2xl:col-span-2" title="Block attendance comparison" description={f.district ? "Bar color = attendance status" : "Select a district to compare its blocks"}>
                 {f.district ? (
                   <GeoBarChart
                     rows={blockRows.map((b) => ({ name: b.shortName, value: b.attendance, status: b.indicatorStatus.attendance, schools: b.schools })).sort((a, b) => (a.value ?? 0) - (b.value ?? 0))}

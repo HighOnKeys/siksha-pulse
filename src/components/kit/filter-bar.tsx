@@ -24,7 +24,7 @@ export function FilterBar({
   const active = ["district", "block", "grade", "subject"].filter((k) => has(k) && filters[k as keyof typeof filters]).length;
 
   return (
-    <div className="no-print sticky top-14 z-20 -mx-4 mb-4 border-b bg-background/95 px-4 py-2.5 backdrop-blur md:-mx-6 md:px-6" role="search" aria-label="Program filters">
+    <div className="no-print z-20 -mx-4 mb-5 border-y bg-background/95 px-4 py-3 backdrop-blur md:sticky md:top-14 md:-mx-6 md:border-t-0 md:px-6" role="search" aria-label="Program filters">
       <div className="grid grid-cols-2 items-end gap-2 sm:grid-cols-3 lg:flex lg:flex-wrap">
         {has("month") && (
           <NativeSelect className="lg:w-40" label="Reporting month" testId="filter-month" value={filters.month ?? activeMonth} onChange={(v) => setFilters({ month: v }, { keepOthers: true })} options={months.map((m) => ({ value: m, label: monthLabel(m) }))} />

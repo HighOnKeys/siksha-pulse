@@ -28,7 +28,7 @@ interface GrantsResponse {
 function EvidenceCard({ e, muted }: { e: EvidenceAsset; muted?: boolean }) {
   const [failed, setFailed] = useState(false);
   return (
-    <figure className={cn("overflow-hidden rounded-lg border bg-card", muted && "opacity-80")} data-testid="evidence-card">
+    <figure className={cn("overflow-hidden rounded-xl border bg-card shadow-[0_1px_2px_rgba(15,27,45,0.04)]", muted && "opacity-80")} data-testid="evidence-card">
       <div className="relative aspect-[3/2] bg-muted">
         {failed ? (
           <div className="flex h-full flex-col items-center justify-center gap-1 text-xs text-muted-foreground">
@@ -106,7 +106,7 @@ export function GrantsViewClient() {
         actions={
           <>
             {loading ? <InlineLoading /> : null}
-            <NativeSelect label="Grant" testId="grant-select" className="w-full sm:w-60" value={p.grantId} onChange={(v) => setFilters({ grant: v })} options={d.grants.map((g) => ({ value: g.grantId, label: `${g.grantName} (${g.grantId})` }))} />
+            <NativeSelect label="Grant" testId="grant-select" className="w-full sm:w-72" value={p.grantId} onChange={(v) => setFilters({ grant: v })} options={d.grants.map((g) => ({ value: g.grantId, label: g.grantName }))} />
             <NativeSelect label="Reporting month" testId="grant-month" className="w-full sm:w-44" value={month} onChange={(v) => setFilters({ month: v })} options={b.months.map((x) => ({ value: x, label: monthLabel(x) }))} />
             <Button className="self-end" onClick={generate} disabled={generating || loading} data-testid="generate-grant-report">
               <Wand2 className="size-4" /> {generating ? "Generating…" : "Generate report section"}
@@ -144,37 +144,37 @@ export function GrantsViewClient() {
                 <KpiCard testId="fin-cumulative" label="Cumulative utilized" value={fmtInt(fin.cumulativeUtilized)} sub="units · Σ cumulative_utilized_units" />
                 <KpiCard testId="fin-rate" label="Cumulative utilization" value={fmtPct(fin.cumulativeUtilizationRate)} sub={`${fmtInt(fin.cumulativeUtilized)} ÷ ${fmtInt(fin.approvedBudget)}`} />
               </div>
-              <div className="grid gap-4 lg:grid-cols-5">
-                <div className="lg:col-span-2">
+              <div className="grid gap-6 2xl:grid-cols-5">
+                <div className="2xl:col-span-2">
                   <FinanceChart approved={fin.approvedBudget} data={b.financeTrend.map((t) => ({ label: monthLabel(t.month, true), monthlyUtilized: t.monthlyUtilized, cumulativeUtilized: t.cumulativeUtilized }))} />
                 </div>
-                <div className="overflow-x-auto lg:col-span-3">
+                <div className="overflow-x-auto 2xl:col-span-3">
                   <table className="w-full min-w-[620px] text-sm" data-testid="budget-lines">
                     <thead className="text-xs text-muted-foreground">
                       <tr className="border-b">
-                        <th className="py-1.5 text-left font-medium">Budget line</th>
-                        <th className="py-1.5 text-right font-medium">Approved</th>
-                        <th className="py-1.5 text-right font-medium">Month</th>
-                        <th className="py-1.5 text-right font-medium">Cumulative</th>
-                        <th className="py-1.5 text-right font-medium">Rate</th>
-                        <th className="py-1.5 text-right font-medium">Supplied rate</th>
-                        <th className="py-1.5 text-center font-medium">Chain</th>
-                        <th className="py-1.5 pl-2 text-left font-medium">Note</th>
+                        <th className="py-2 text-left font-medium">Budget line</th>
+                        <th className="py-2 text-right font-medium">Approved</th>
+                        <th className="py-2 text-right font-medium">Month</th>
+                        <th className="py-2 text-right font-medium">Cumulative</th>
+                        <th className="py-2 text-right font-medium">Rate</th>
+                        <th className="py-2 text-right font-medium">Supplied rate</th>
+                        <th className="py-2 text-center font-medium">Chain</th>
+                        <th className="py-2 pl-2 text-left font-medium">Note</th>
                       </tr>
                     </thead>
                     <tbody>
                       {fin.lines.map((l) => (
                         <tr key={l.budgetLine} className="border-b last:border-0">
-                          <td className="py-1.5">{l.budgetLine}<div className="text-[10.5px] text-muted-foreground">row {l.source.row}</div></td>
-                          <td className="py-1.5 text-right tabular">{l.approved}</td>
-                          <td className="py-1.5 text-right tabular">{l.monthlyUtilized}</td>
-                          <td className="py-1.5 text-right tabular">{l.cumulativeUtilized}</td>
-                          <td className="py-1.5 text-right font-medium tabular">{fmtPct(l.computedRate)}</td>
-                          <td className={cn("py-1.5 text-right tabular", l.computedRate !== null && Math.abs(l.computedRate - l.suppliedRate) > 0.00051 ? "text-amber-700" : "text-muted-foreground")}>{fmtPct(l.suppliedRate, 2)}</td>
-                          <td className="py-1.5 text-center">
+                          <td className="py-2">{l.budgetLine}<div className="text-[10.5px] text-muted-foreground">row {l.source.row}</div></td>
+                          <td className="py-2 text-right tabular">{l.approved}</td>
+                          <td className="py-2 text-right tabular">{l.monthlyUtilized}</td>
+                          <td className="py-2 text-right tabular">{l.cumulativeUtilized}</td>
+                          <td className="py-2 text-right font-medium tabular">{fmtPct(l.computedRate)}</td>
+                          <td className={cn("py-2 text-right tabular", l.computedRate !== null && Math.abs(l.computedRate - l.suppliedRate) > 0.00051 ? "text-amber-700" : "text-muted-foreground")}>{fmtPct(l.suppliedRate, 2)}</td>
+                          <td className="py-2 text-center">
                             {l.chainConsistent ? <CheckCircle2 className="mx-auto size-4 text-[#0b6b1c]" aria-label="Consistent" /> : <span title={`Expected ${l.expectedCumulative}`}><XCircle className="mx-auto size-4 text-amber-600" aria-label={`Expected ${l.expectedCumulative}`} /></span>}
                           </td>
-                          <td className="py-1.5 pl-2 text-xs text-muted-foreground">{l.financeNote}</td>
+                          <td className="py-2 pl-2 text-xs text-muted-foreground">{l.financeNote}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -199,10 +199,10 @@ export function GrantsViewClient() {
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
               <KpiCard label="Sampled school records" value={fmtInt(m.totalSchools)} />
               <KpiCard label="Completed PBL" value={fmtInt(m.participatingSchools)} />
-              <KpiCard label="PBL completion rate" value={fmtPct(m.participation.value)} status={b.recomputed.risk.indicators[0].status} />
-              <KpiCard label="Evidence submission" value={fmtPct(m.evidence.value)} sub={`${fmtInt(m.evidenceSchools)} of ${fmtInt(m.participatingSchools)} conducting`} status={b.recomputed.risk.indicators[1].status} />
-              <KpiCard label="Attendance rate" value={fmtPct(m.attendance.value)} sub={`${fmtInt(m.totalAttendance)} ÷ (2 × ${fmtInt(m.totalEnrollment)})`} status={b.recomputed.risk.indicators[2].status} />
-              <div className="flex flex-col gap-1.5 rounded-lg border bg-card p-3.5">
+              <KpiCard label="PBL completion rate" value={fmtPct(m.participation.value)} meter={m.participation.value} status={b.recomputed.risk.indicators[0].status} />
+              <KpiCard label="Evidence submission" value={fmtPct(m.evidence.value)} meter={m.evidence.value} sub={`${fmtInt(m.evidenceSchools)} of ${fmtInt(m.participatingSchools)} conducting`} status={b.recomputed.risk.indicators[1].status} />
+              <KpiCard label="Attendance rate" value={fmtPct(m.attendance.value)} meter={m.attendance.value} sub={`${fmtInt(m.totalAttendance)} ÷ (2 × ${fmtInt(m.totalEnrollment)})`} status={b.recomputed.risk.indicators[2].status} />
+              <div className="flex flex-col gap-1.5 rounded-xl border bg-card p-3.5 shadow-[0_1px_2px_rgba(15,27,45,0.04)]">
                 <span className="text-xs font-medium text-muted-foreground">Risk status</span>
                 <StatusBadge status={b.recomputed.risk.overallStatus} />
                 <span className="text-xs text-muted-foreground">Engine (worst indicator). Grant file: {perf?.riskStatus ?? "—"}</span>
@@ -222,19 +222,19 @@ export function GrantsViewClient() {
                 <table className="w-full min-w-[620px] text-sm" data-testid="reconciliation">
                   <thead className="text-xs text-muted-foreground">
                     <tr className="border-b">
-                      <th className="py-1.5 text-left font-medium">Metric</th>
-                      <th className="py-1.5 text-right font-medium">Supplied</th>
-                      <th className="py-1.5 text-right font-medium">Recomputed</th>
-                      <th className="py-1.5 pl-3 text-left font-medium">Result</th>
+                      <th className="py-2 text-left font-medium">Metric</th>
+                      <th className="py-2 text-right font-medium">Supplied</th>
+                      <th className="py-2 text-right font-medium">Recomputed</th>
+                      <th className="py-2 pl-3 text-left font-medium">Result</th>
                     </tr>
                   </thead>
                   <tbody>
                     {b.reconciliation.map((r) => (
                       <tr key={r.metric} className="border-b align-top last:border-0">
-                        <td className="py-1.5">{r.metric}</td>
-                        <td className="py-1.5 text-right tabular">{r.supplied}</td>
-                        <td className="py-1.5 text-right tabular">{r.recomputed}</td>
-                        <td className="py-1.5 pl-3 text-xs">
+                        <td className="py-2">{r.metric}</td>
+                        <td className="py-2 text-right tabular">{r.supplied}</td>
+                        <td className="py-2 text-right tabular">{r.recomputed}</td>
+                        <td className="py-2 pl-3 text-xs">
                           {r.matches ? <span className="inline-flex items-center gap-1 text-[#0b6b1c]"><CheckCircle2 className="size-3.5" /> Matches</span> : <span className="inline-flex items-center gap-1 text-amber-700"><AlertTriangle className="size-3.5" /> Differs</span>}
                           {r.note ? <p className="mt-0.5 max-w-md text-muted-foreground">{r.note}</p> : null}
                         </td>
@@ -252,14 +252,14 @@ export function GrantsViewClient() {
           {perf?.milestones.length ? (
             <table className="w-full text-sm" data-testid="milestones">
               <thead className="text-xs text-muted-foreground">
-                <tr className="border-b"><th className="py-1.5 text-left font-medium">Milestone</th><th className="py-1.5 text-left font-medium">Status</th><th className="py-1.5 text-left font-medium">Owner</th></tr>
+                <tr className="border-b"><th className="py-2 text-left font-medium">Milestone</th><th className="py-2 text-left font-medium">Status</th><th className="py-2 text-left font-medium">Owner</th></tr>
               </thead>
               <tbody>
                 {perf.milestones.map((ms) => (
                   <tr key={ms.name} className="border-b last:border-0">
-                    <td className="py-1.5">{ms.name}</td>
-                    <td className="py-1.5"><span className={cn("rounded px-1.5 py-0.5 text-xs font-medium", ms.status === "Completed" ? "bg-[#e7f6ea] text-[#0b6b1c]" : ms.status === "At Risk" ? "bg-[#fdeee6] text-[#9a3b12]" : "bg-muted")}>{ms.status}</span></td>
-                    <td className="py-1.5 text-muted-foreground">{ms.owner}</td>
+                    <td className="py-2">{ms.name}</td>
+                    <td className="py-2"><span className={cn("rounded px-1.5 py-0.5 text-xs font-medium", ms.status === "Completed" ? "bg-[#e7f6ea] text-[#0b6b1c]" : ms.status === "At Risk" ? "bg-[#fdeee6] text-[#9a3b12]" : "bg-muted")}>{ms.status}</span></td>
+                    <td className="py-2 text-muted-foreground">{ms.owner}</td>
                   </tr>
                 ))}
               </tbody>
