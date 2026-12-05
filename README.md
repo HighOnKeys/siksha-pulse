@@ -1,5 +1,7 @@
 # SikshaPulse — PBL Program Intelligence & Grant Reporting
 
+**Live demo:** https://siksha-pulse.vercel.app (runs in deterministic mode; no AI key is configured)
+
 > **All data in this project is synthetic.** It was supplied as part of a Mantra4Change hiring assessment. District, block and school names are coded labels (“District AA”, “Block 012”), and donors, budget “units”, draft report text and evidence images are all synthetic. Nothing here represents real geography, schools, students, donors or programs. The app says this in its header badge, sidebar, page notices, on every evidence asset and in every generated report.
 
 ![Executive overview](docs/screenshots/overview.png)

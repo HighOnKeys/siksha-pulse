@@ -66,4 +66,12 @@ npx next start      → smoke test: all pages and APIs 200; deterministic report
 
 ## Deployment status
 
-**Not deployed.** The project is Vercel-ready: `npm run build` passes locally, and there are no native modules or runtime file-system paths. Deployment has not been attempted or verified. See README §21 for the steps.
+**Deployed on Vercel:** https://siksha-pulse.vercel.app. The Vercel GitHub check passed for the commit on `main`.
+
+Verified on 2026-12-05 against the live URL:
+- Every page (`/`, `/program`, `/risk`, `/review`, `/grants`, `/assistant`, `/data`) returns 200 and renders with no console errors.
+- `/api/ai/status` reports deterministic mode, because no AI key is set on the deployment.
+- `/api/program` gives the same September figures as local: 2,300 schools, 2,119 participating, 92.1% participation, 60.6% attendance.
+- The grant report (AA, September) generates deterministically with 35 facts.
+- The assistant declines an out-of-scope question.
+- Evidence images are served.
