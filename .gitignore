@@ -30,8 +30,9 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# env files — never commit secrets; the example file is safe
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -39,3 +40,18 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+
+# generated at build/dev time from data/raw by `npm run seed`
+/src/data/seed.json
+
+# private reference material (assessment package, résumé) — not for a public repo
+/reference/
+
+# local Claude Code tooling
+/.claude/
